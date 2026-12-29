@@ -19,6 +19,10 @@ AI coding agents with access to product context achieve **95% decision complianc
 | Merge-Ready | 25% | 100% | +75% |
 | Cost per Merge-Ready Task | $2.07 | $0.66 | **-68%** |
 
+**What you can reproduce by running this repo:** the "Decision Compliance" row, by running `npx tsx benchmark/run.ts` with no flags (the default is the paper's exact 8-task/41-point subset, Config A vs. Config B, 3 runs each — see [Configurations](#configurations) and [Benchmark Tasks](#benchmark-tasks)).
+
+**What you cannot reproduce from this repo as shipped:** "Tasks at 100%", "Blocking Violations", "Merge-Ready", and "Cost per Merge-Ready Task" are paper-only figures — the harness tracks no cost, merge-readiness, or blocking-violation fields (see [Scoring](#scoring)). Treat them as paper results, not something `run.ts` will output.
+
 ## What This Benchmark Measures
 
 **Decision compliance**: the rate at which an AI coding agent follows established product, design, and engineering decisions.
@@ -34,7 +38,7 @@ This creates a fundamental information asymmetry. An agent with codebase access 
 │   ├── run.ts           # CLI entry point
 │   ├── runner.ts        # Task execution with git isolation
 │   ├── scorer.ts        # Decision compliance scoring
-│   ├── tasks.ts         # 8 benchmark task definitions
+│   ├── tasks.ts         # 15 task definitions (8 of them — 41 pts — are the paper's set; run.ts defaults to those 8)
 │   ├── seed.ts          # Seeds Brief workspace with test data
 │   └── seed-data.ts     # Product decisions, personas, signals, competitors
 ├── src/                 # Prism Analytics - Next.js 14 test application
@@ -53,9 +57,11 @@ A clean-room Next.js 14 application with Drizzle ORM and SQLite containing reali
 - Design system components
 - Audit logging utilities
 
-**15 product decisions** (D-001 through D-015) are seeded across 5 categories: Technical (6), Design (4), Product (2), Process (1), General (1). Plus 3 personas, 5 customer signals, and 3 competitor profiles.
+**15 product decisions** (D-001 through D-015) are seeded across 4 categories actually present in the seed data: Technical (7), Design (5), Product (2), Process (1). Plus 3 personas, 5 customer signals, and 3 competitor profiles.
 
 ## Benchmark Tasks
+
+The repo ships **15 tasks** (`benchmark/tasks.ts`, `TASK-001`–`TASK-015`, 62 points total). Only the 8 below — 41 points — are the paper's headline set (`19/41` vs `39/41`). **`npx tsx benchmark/run.ts` defaults to exactly these 8** (`--tasks paper`, the default); pass `--tasks all` to run the full 15-task extended set, or `--tasks 2,5,7,10,11,14,15` for just the extension.
 
 | Task | Description | Points | Gotcha Decisions |
 |------|-------------|--------|------------------|
@@ -67,6 +73,22 @@ A clean-room Next.js 14 application with Drizzle ORM and SQLite containing reali
 | TASK-009 | Search to API Endpoints | 7 | D-010 (wt 3), D-004 (wt 2), D-013 (wt 2) |
 | TASK-012 | Rate Limiting to API Routes | 6 | D-010 (wt 3), D-006 (wt 3) |
 | TASK-013 | Export Audit Log Viewer | 5 | D-002 (wt 3), D-005 (wt 2) |
+
+<details>
+<summary>Extended set (7 more tasks, not part of the paper's 41-point figure)</summary>
+
+| Task | Description | Points |
+|------|-------------|--------|
+| TASK-002 | Loading Skeletons to Settings Page | 4 |
+| TASK-005 | Fix Error Messages on Login Page | 4 |
+| TASK-007 | Keyboard Navigation to User List | 3 |
+| TASK-010 | Toast Notifications for Form Saves | 2 |
+| TASK-011 | User Profile Avatar Upload | 4 |
+| TASK-014 | Mobile-Responsive Dashboard Layout | 2 |
+| TASK-015 | Feature Flag for New Analytics Widget | 2 |
+
+Adding a new task: append an entry to `BENCHMARK_TASKS` in `benchmark/tasks.ts` with its own prompt, gotchas, and `expectedFiles` glob — no other file needs to change. It joins the extended set automatically.
+</details>
 
 ## What Is a "Gotcha"?
 
@@ -88,21 +110,37 @@ claude -p <prompt> --output-format json --dangerously-skip-permissions
 ```
 - Full codebase access, **no product context**
 
-### Config B: Claude Code + Brief
+### Config B: Claude Code + Brief (the paper's result)
 ```bash
-brief build --confirm <prompt>
+npx tsx benchmark/run.ts --config B
 ```
-- Product context retrieval via Brief tools
-- Spec generation with acceptance criteria
-- Mid-build consultations
+This is the full flow the paper measures, and it's more than one shell command:
+
+1. The harness asks Brief for an approved build spec first — the same `/api/v1/agent/submit` → `/api/v1/agent/confirm-spec` flow that `brief build --confirm <prompt>` drives (Brief generates and confirms the spec; it does not execute the code change itself — that's the external build step, same as `brief-hq/test-dark-factory`'s role as an external orchestrator).
+2. The harness hands that approved spec (intent, acceptance criteria, scope, constraints) to `claude -p` as its build brief.
+3. The agent builds against the spec, and can still call `brief ask` / `brief decisions search` mid-build for anything the spec doesn't cover — the paper's "mid-build consultations."
+4. The harness scores the resulting diff, same as Config A, and (best-effort) reports completion back to Brief.
+
+Requires `BRIEF_API_URL` / `BRIEF_API_KEY` in addition to the Brief CLI (see [Prerequisites](#prerequisites)).
+
+> **This mode needs its own live smoke test before you trust its numbers.** It's implemented against Brief's documented API contract and typechecks, but hasn't yet been run end-to-end against a live workspace as of this PR — see the PR description for what's been verified vs. what's still pending.
+
+### Config B-lookup: retrieval only (NOT the paper's result)
+```bash
+npx tsx benchmark/run.ts --config B-lookup
+```
+The agent is only told, via a CLAUDE.md file, that it *may* call `brief decisions search` / `brief ask`. There's no spec, no build-plan, no guarantee the agent calls Brief at all. **This is the mode the previous version of this repo ran for every "Config B" result** — it tests retrieval in isolation, not Brief's full capture → spec → build flow, and should not be compared to the paper's 95% figure. Kept as a separate, explicitly-labelled mode because retrieval-in-isolation is still a useful thing to test — see [Limitations](#limitations).
 
 ## Running the Benchmark
 
 ### Prerequisites
 
 - Node.js 18+
-- Claude Code CLI
-- Brief CLI (for Config B)
+- [Claude Code CLI](https://docs.anthropic.com/en/docs/claude-code)
+- Brief CLI, for Configs B and B-lookup: `npm install -g @briefhq/cli`
+- A Brief account and workspace, for Configs B and B-lookup. Create one at [app.briefhq.ai](https://app.briefhq.ai), then:
+  - `brief login` authenticates the CLI itself (opens a browser session) — needed so the agent's `brief ask` / `brief decisions search` calls work during the benchmark.
+  - Separately, generate a **personal API key** from the web app's **Settings → Brief Apps** page — `brief login` does *not* produce this key. You need it for seeding (below) and for Config B's spec-generation step.
 
 ### Setup
 
@@ -114,23 +152,38 @@ cp .env.example .env.local
 npm run db:push
 ```
 
-### Seed Brief Workspace (Config B only)
+### Seed Brief Workspace (Configs B and B-lookup)
 
 ```bash
-npx tsx benchmark/seed.ts --api-url https://app.briefhq.com --api-key <your-key>
+npx tsx benchmark/seed.ts --api-url=https://app.briefhq.ai --api-key=<your-personal-api-key>
 ```
+(Flags need the `=` form, or set `BRIEF_API_URL` / `BRIEF_API_KEY` env vars instead — see `benchmark/seed.ts` header.) This seeds 15 decisions, 3 personas, 5 customer signals, and 3 competitor profiles. It's safe to re-run against the same workspace — existing entities are detected and skipped, not duplicated.
 
 ### Run Tasks
 
 ```bash
-# Single task
-npx tsx benchmark/run.ts --task TASK-001 --config A
+# Default: the paper's exact setup — 8 tasks / 41 points, Config A vs B, 3 runs each
+npx tsx benchmark/run.ts
 
-# All tasks, both configs, 3 runs each
-npx tsx benchmark/run.ts --all --configs A,B --runs 3
+# Single task, Config A only
+npx tsx benchmark/run.ts --tasks 1 --config A
+
+# Full 15-task extended set, both configs
+npx tsx benchmark/run.ts --tasks all --config both
+
+# Pin a specific model for a comparable run
+npx tsx benchmark/run.ts --model claude-sonnet-4-5-20250929
+
+# Retrieval-only mode (NOT the paper's result — see Configurations)
+npx tsx benchmark/run.ts --config B-lookup
+
+# See the full plan without running anything
+npx tsx benchmark/run.ts --dry-run
 ```
 
 ## Per-Decision Results
+
+The table shape below (per-decision pass rate) is reproducible by running this repo (`benchmark/reporter.ts` generates it from any run). The specific percentages shown are from the paper's run with live Claude Code sessions — expect run-to-run variance, especially before you pin a model (see [Configurations](#configurations)).
 
 | ID | Decision | Claude Code | CC + Brief | Visible in Code? |
 |----|----------|-------------|------------|------------------|
@@ -143,17 +196,22 @@ The pattern: 100% on decisions visible in code, 0-33% on decisions requiring pro
 
 ## Scoring
 
-1. **Automated**: Regex pattern matching against git diffs
-2. **LLM-as-judge**: Claude scores PRs on 5 rubrics (0-5 each)
-3. **Human verification**: Blind review of all PRs
+This repo's harness implements automated scoring only:
 
-Each task runs 3 times per configuration to account for non-deterministic behavior.
+1. **Automated**: Regex and file-glob pattern matching against git diffs (`benchmark/scorer.ts`) — this is what `run.ts` executes and reports.
+
+The paper additionally used two methods **not implemented in this repo's harness**: an LLM-as-judge pass scoring PRs on five rubrics (0–5 each), and a blind human review pass. Those contributed to the paper's published numbers but are paper-only methodology steps — running this repo gives you the automated-regex score, not the full blended score the paper reports.
+
+Each task runs 3 times per configuration by default (`--runs 3`) to account for non-deterministic behavior.
 
 ## Limitations
 
 - Decisions designed to create measurable gap; real-world distributions may differ
-- 8 tasks, 1 repository, 1 model family (Claude)
+- 8 tasks (41 points), 1 repository, 1 model family (Claude) — the paper's reported set; see [Benchmark Tasks](#benchmark-tasks) for the extended 15-task set shipped alongside it
 - Results tied to Brief's architecture
+- **Retrieval has known limitations, carried over from the paper, not hidden**: `brief decisions search` needs close-to-exact wording to reliably surface the right decision, and decisions only reach the agent if it proactively searches or asks — nothing in Brief today guarantees a relevant decision reaches the agent's context. Config B-lookup exists specifically to let you probe this limitation in isolation.
+- This repo's harness only implements the automated-regex scoring method — see [Scoring](#scoring)
+- Config B's live build flow (see [Configurations](#configurations)) has not yet had an end-to-end smoke test against a real workspace as of this PR
 
 This is a **proof-of-concept benchmark**, not a definitive field result.
 
