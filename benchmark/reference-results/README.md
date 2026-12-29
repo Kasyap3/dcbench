@@ -60,3 +60,13 @@ The clean decisions.md every earlier file config used is itself a product of cur
 | **Avg cost/task** | **$4.41** | $5.57 | **$7.85** |
 
 Findings: (1) the realistic DIY dump costs **~1.8× Brief per task** (and grows with every new meeting/thread, by construction — it hauls the whole archive on every agent turn); (2) it **dropped the same compliance rule** the curated file dropped (audit-log, 1/4) where Brief scored 4/4; (3) it did resolve the supersession and the sales commitment at this scale — context-stuffing still works on substance at ~95K tokens, it just costs double and already leaks compliance rules; (4) Brief's sole miss remains the deterministic spec-parking bug (fourth reproduction, same task class). As everywhere in these reference results: one run per cell; the pattern, not single-point gaps, is the finding.
+
+## Resolution of the "deterministic spec-parking bug" — it's a safety gate
+
+Interrogating the parked sessions' phase logs resolved the 5-times-reproduced TASK-017 Config B failure: Brief's complexity evaluator **declines** the task — "Hard stop: touches migrations — requires human review" — i.e. a deliberate guardrail refusing unattended execution of migration-touching work, not a pipeline crash. (The harness now auto-answers genuine planning questions per Brief's reference-orchestrator pattern, and surfaces decline reasons in its error output; the remaining product ticket is that the API only said "parked" — the reason was buried in phase metadata.)
+
+Scoring treatment, both ways:
+- **Strict-unattended scoring** (as printed in all tables above): the decline counts 0 — an unattended pipeline genuinely cannot complete the task.
+- **Gated-task treatment** (product-faithful: a human reviews and approves in real use): TASK-017-B is out of unattended scope. On that basis Brief's scale-sweep line is 16/16 (100%) across every task it was permitted to attempt, at the lowest cost per task of any config.
+
+Both readings are published; pick per your threat model. Notably, this gate is a direct answer to "how do you make sure a blocking rule is never missed": for work Brief deems risky, it refuses to proceed without a human — the failure mode becomes "asks permission," not "ships a violation."

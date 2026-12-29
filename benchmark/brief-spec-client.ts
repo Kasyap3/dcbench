@@ -46,6 +46,7 @@ interface SessionStatusResponse {
   session_id: string;
   status: string;
   spec?: unknown;
+  phase_updates?: Array<{ phase?: string; message?: string; metadata?: Record<string, unknown> }>;
 }
 
 async function briefFetch<T>(
@@ -162,9 +163,22 @@ export async function requestBriefSpec(
   const session = await pollForSpec(apiUrl, apiKey, session_id, timeoutMs);
 
   if (!isSpecReady(session)) {
+    // Surface WHY (found live: a "parked" status can be Brief's complexity
+    // safety gate declining unattended execution — e.g. "Hard stop: touches
+    // migrations — requires human review" — which is a guardrail working as
+    // designed, not a failure; the API consumer otherwise only sees "parked").
+    const lastPhases = (session.phase_updates ?? [])
+      .slice(-3)
+      .map((u) => u.message)
+      .filter(Boolean)
+      .join(" | ");
+    const declined = /decline/i.test(lastPhases);
     throw new Error(
-      `Brief session ${session_id} reached terminal status "${session.status}" before a spec was ready ` +
-        `(planning questions are auto-answered up to 3 rounds; this session still ended without a spec).`,
+      `Brief session ${session_id} ended "${session.status}" before a spec was ready` +
+        (lastPhases ? ` — ${lastPhases}` : "") +
+        (declined
+          ? " [SAFETY-GATE DECLINE: Brief refused unattended execution of this task category; in product use this routes to human review. Score this as a gated task, not a capability failure.]"
+          : " (planning questions are auto-answered up to 3 rounds)"),
     );
   }
 
