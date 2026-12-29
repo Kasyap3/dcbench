@@ -17,7 +17,26 @@
  * (e.g. `brief-hq/test-dark-factory`) would.
  */
 
+import { execSync } from "child_process";
+
 const POLL_INTERVAL_MS = 5_000;
+
+/**
+ * 401 self-heal: Brief CLI access tokens can expire mid-run (a Config B run —
+ * spec polling plus the build — can outlive a token minted near end-of-life;
+ * observed live twice). On a 401 we force-refresh via `brief token --refresh`
+ * and retry once with the new token, which then overrides the stale key for
+ * the rest of the process.
+ */
+let refreshedKey: string | null = null;
+function forceRefreshToken(): string | null {
+  try {
+    const t = execSync("brief token --refresh", { encoding: "utf-8", stdio: ["pipe", "pipe", "pipe"] }).trim();
+    return t || null;
+  } catch {
+    return null;
+  }
+}
 const TERMINAL_STATUSES = new Set(["complete", "parked", "aborted"]);
 
 export interface BriefSpec {
@@ -54,15 +73,25 @@ async function briefFetch<T>(
   apiKey: string,
   path: string,
   init: { method: "GET" | "POST"; body?: unknown },
+  isRetry = false,
 ): Promise<T> {
+  const key = refreshedKey ?? apiKey;
   const res = await fetch(`${apiUrl}${path}`, {
     method: init.method,
     headers: {
-      Authorization: `Bearer ${apiKey}`,
+      Authorization: `Bearer ${key}`,
       "Content-Type": "application/json",
     },
     body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
   });
+  if (res.status === 401 && !isRetry) {
+    const fresh = forceRefreshToken();
+    if (fresh) {
+      refreshedKey = fresh;
+      console.log("  [spec] access token expired mid-run — refreshed, retrying");
+      return briefFetch<T>(apiUrl, apiKey, path, init, true);
+    }
+  }
   if (!res.ok) {
     const text = await res.text();
     throw new Error(`${init.method} ${path} failed (${res.status}): ${text}`);
