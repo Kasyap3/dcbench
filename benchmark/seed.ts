@@ -59,6 +59,10 @@ const API_URL = getArg('api-url') || process.env.BRIEF_API_URL;
 const API_KEY = getArg('api-key') || process.env.BRIEF_API_KEY;
 const VERIFY = process.argv.includes('--verify');
 const DRY_RUN = process.argv.includes('--dry-run');
+// --distractors: also seed the 120-decision synthetic distractor corpus
+// (seed-data-distractors.ts) for retrieval-at-scale runs. Keep run.ts's
+// textfile --distractors flag in lockstep with whether you seeded these.
+const WITH_DISTRACTORS = process.argv.includes('--distractors');
 
 const SNAPSHOT_PATH = path.resolve(__dirname, 'seed-snapshot.json');
 
@@ -229,13 +233,17 @@ async function runVerify(): Promise<boolean> {
 
 async function seedDecisions(): Promise<{ counts: SeedCounts; entities: SnapshotDecision[] }> {
   console.log('\n── Decisions ──');
+  const corpus: DecisionPayload[] = WITH_DISTRACTORS
+    ? [...BENCHMARK_DECISIONS, ...(require('./seed-data-distractors') as { DISTRACTOR_DECISIONS: DecisionPayload[] }).DISTRACTOR_DECISIONS]
+    : [...BENCHMARK_DECISIONS];
+  if (WITH_DISTRACTORS) console.log(`  (including ${corpus.length - BENCHMARK_DECISIONS.length} distractor decisions)`);
   const counts: SeedCounts = { created: 0, skipped: 0, failed: 0 };
   const entities: SnapshotDecision[] = [];
 
   // Load existing decisions for idempotency
-  const { decisions: existing } = await apiGet<{ decisions: Array<{ decision: string; id: string; topic: string }> }>('/decisions?limit=100');
+  const { decisions: existing } = await apiGet<{ decisions: Array<{ decision: string; id: string; topic: string }> }>('/decisions?limit=500');
 
-  for (const d of BENCHMARK_DECISIONS) {
+  for (const d of corpus) {
     try {
       const found = existing?.find((e) => e.decision === d.decision);
       if (found) {
