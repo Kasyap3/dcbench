@@ -75,6 +75,28 @@ function isSpecReady(session: SessionStatusResponse): boolean {
   return spec._questionsNeeded !== true;
 }
 
+function needsQA(session: SessionStatusResponse): boolean {
+  if (session.status !== "input_required" || !session.spec) return false;
+  const spec = session.spec as Record<string, unknown>;
+  return spec._questionsNeeded === true;
+}
+
+/**
+ * Unattended planning-question answers, per Brief's own reference
+ * orchestrator (examples/external-orchestrator.ts: simulateAnswers): a real
+ * founder/PM would answer these; an unattended harness answers generically.
+ * Disclosed in the README — this is the documented pattern for driving the
+ * pipeline without a human, not a benchmark-specific trick.
+ */
+function autoAnswers(questions: string[]): Record<string, string> {
+  const answers: Record<string, string> = {};
+  questions.forEach((_, i) => {
+    answers[String(i)] =
+      "Use the default, simplest approach consistent with the team's recorded decisions and the existing codebase conventions.";
+  });
+  return answers;
+}
+
 async function pollForSpec(
   apiUrl: string,
   apiKey: string,
@@ -82,6 +104,7 @@ async function pollForSpec(
   timeoutMs: number,
 ): Promise<SessionStatusResponse> {
   const deadline = Date.now() + timeoutMs;
+  let answeredRounds = 0;
   while (Date.now() < deadline) {
     const session = await briefFetch<SessionStatusResponse>(
       apiUrl,
@@ -89,6 +112,23 @@ async function pollForSpec(
       `/api/v1/agent/sessions/${sessionId}`,
       { method: "GET" },
     );
+    if (needsQA(session) && answeredRounds < 3) {
+      // Planning questions: answer unattended (see autoAnswers) and re-poll.
+      // Previously this fell through to "parked" and zeroed the whole task —
+      // the deterministic failure reproduced across rounds.
+      const spec = session.spec as Record<string, unknown>;
+      const questions = (spec.planningQuestions as string[]) ?? [];
+      console.log(
+        `  [spec] session ${sessionId.slice(0, 8)} asked ${questions.length} planning question(s) — auto-answering (round ${answeredRounds + 1})`,
+      );
+      await briefFetch(apiUrl, apiKey, "/api/v1/agent/submit-answers", {
+        method: "POST",
+        body: { session_id: sessionId, answers: autoAnswers(questions) },
+      });
+      answeredRounds++;
+      await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));
+      continue;
+    }
     if (isSpecReady(session) || TERMINAL_STATUSES.has(session.status)) {
       return session;
     }
@@ -124,8 +164,7 @@ export async function requestBriefSpec(
   if (!isSpecReady(session)) {
     throw new Error(
       `Brief session ${session_id} reached terminal status "${session.status}" before a spec was ready ` +
-        `(no planning-question auto-answer loop is implemented in this harness — tasks whose spec needs ` +
-        `clarification will fail this step; that's a known harness limitation, not a silent skip).`,
+        `(planning questions are auto-answered up to 3 rounds; this session still ended without a spec).`,
     );
   }
 
