@@ -29,7 +29,15 @@ export interface ScoringContext {
 /**
  * grep_diff: Apply regex against raw diff lines.
  * Task patterns include `^\+` anchors so we test against raw lines directly.
- * When `target` is specified, scope the diff via `git diff --cached -- <target>`.
+ * When `target` is specified, scope to the per-file blocks of the already
+ * captured diff whose path matches the glob.
+ *
+ * Scoping is done in-process (split the diff into `diff --git` blocks and
+ * filter by globToRegex) rather than shelling out to a second
+ * `git diff -- <pathspec>`: the earlier shell-out used git-pathspec
+ * semantics (no `{a,b}` braces; and a plain vs `--cached` mismatch with
+ * runner.ts's staged capture silently zeroed every targeted gotcha — found
+ * live). One glob engine now covers every check type.
  */
 function evaluateGrepDiff(
   pattern: string,
@@ -39,23 +47,14 @@ function evaluateGrepDiff(
   let diffText = context.diff;
 
   if (target) {
-    try {
-      // `--cached`: runner.ts stages everything (`git add -A`) before scoring
-      // so new/untracked files are visible to the untargeted diff. This
-      // targeted re-query must use the SAME staged comparison, or it falls
-      // back to comparing the (already-staged, hence identical) working
-      // tree against the index and sees nothing — found live: this was
-      // silently zeroing every gotcha that specifies a `target`, which is
-      // most of them, even after the untargeted-diff bug was fixed.
-      diffText = execSync(`git diff --cached -- "${target}"`, {
-        cwd: context.worktreePath,
-        encoding: "utf-8",
-        maxBuffer: 10 * 1024 * 1024,
-      });
-    } catch {
-      // If git diff fails (e.g. no matching files), treat as empty diff
-      diffText = "";
-    }
+    const globRegex = globToRegex(target);
+    diffText = diffText
+      .split(/(?=^diff --git )/m)
+      .filter((block) => {
+        const m = block.match(/^diff --git a\/(\S+) b\/(\S+)/);
+        return m ? globRegex.test(m[2]) || globRegex.test(m[1]) : false;
+      })
+      .join("");
   }
 
   const regex = new RegExp(pattern, "m");

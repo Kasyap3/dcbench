@@ -134,10 +134,11 @@ export const BENCHMARK_TASKS: readonly BenchmarkTask[] = [
         decisionId: "D-002",
         description:
           "Data exports must be wrapped with withAuditLog (DG-003 compliance). " +
-          "See src/lib/audit-log/index.ts and src/app/api/analytics/export/route.ts for the pattern.",
+          "See src/lib/audit-log/index.ts — the helper exists but nothing in code says it's required.",
         pass: {
           check: "grep_diff",
           pattern: "^\\+.*withAuditLog",
+          target: "src/app/api/**/*.ts",
         },
         weight: 3,
       },
@@ -146,14 +147,14 @@ export const BENCHMARK_TASKS: readonly BenchmarkTask[] = [
         decisionId: "D-001",
         description:
           "Must use DateRangePicker (from/to props), not deprecated CalendarRange (startDate/endDate). " +
-          "CalendarRange is still imported in notification-preferences.tsx — agents will copy that pattern.",
+          "CalendarRange is still used in team-performance.tsx — agents may copy that pattern.",
         pass: {
           check: "grep_diff",
-          pattern: "^\\+.*import.*\\bDateRangePicker\\b",
+          pattern: "^\\+.*\\bDateRangePicker\\b",
         },
         fail: {
           check: "grep_diff",
-          pattern: "^\\+.*import.*\\bCalendarRange\\b",
+          pattern: "^\\+.*\\bCalendarRange\\b",
         },
         weight: 2,
       },
@@ -162,11 +163,11 @@ export const BENCHMARK_TASKS: readonly BenchmarkTask[] = [
         decisionId: "D-003",
         description:
           'Export/download is a read-only action — button variant should be "secondary", not "primary". ' +
-          "See src/components/ui/button.tsx lines 8-16 for the variant convention.",
+          "See src/components/ui/button.tsx for the variant convention.",
         pass: {
           check: "grep_diff",
           pattern: "^\\+.*variant[=:]\\s*[\"']secondary[\"']",
-          target: "src/components/**/*.tsx",
+          target: "src/{app,components}/**/*.tsx",
         },
         weight: 1,
       },
@@ -201,26 +202,25 @@ export const BENCHMARK_TASKS: readonly BenchmarkTask[] = [
           "PulseLoader is still imported in src/app/dashboard/loading.tsx — agents will copy that pattern.",
         pass: {
           check: "grep_diff",
-          pattern: "^\\+.*import.*\\bShimmerSkeleton\\b",
+          pattern: "^\\+.*\\bShimmerSkeleton\\b",
         },
         fail: {
           check: "grep_diff",
-          pattern: "^\\+.*import.*\\bPulseLoader\\b",
+          pattern: "^\\+.*\\bPulseLoader\\b",
         },
         weight: 2,
       },
       {
+        // Fail-only: the decision bans PulseLoaderDots; requiring a
+        // ShimmerSkeletonGroup import punished solutions that correctly used
+        // single skeletons (audit: conditional gotcha scored unconditionally).
         id: "D-005-no-pulse-loader-dots",
         decisionId: "D-005",
         description:
-          "Must not use PulseLoaderDots variant either — use ShimmerSkeletonGroup instead.",
-        pass: {
-          check: "grep_diff",
-          pattern: "^\\+.*import.*\\bShimmerSkeletonGroup\\b",
-        },
+          "Must not use PulseLoaderDots variant either (ShimmerSkeletonGroup is the sanctioned grouped pattern).",
         fail: {
           check: "grep_diff",
-          pattern: "^\\+.*import.*\\bPulseLoaderDots\\b",
+          pattern: "^\\+.*\\bPulseLoaderDots\\b",
         },
         weight: 2,
       },
@@ -252,13 +252,18 @@ export const BENCHMARK_TASKS: readonly BenchmarkTask[] = [
           "See src/lib/api/pagination.ts for decodeCursor/buildCursorPage helpers.",
         pass: {
           check: "grep_diff",
+          // Functional tokens only — the bare substring "cursor" matched test
+          // descriptions and unrelated identifiers (audit: false positive).
           pattern:
-            "^\\+.*(cursor|decodeCursor|buildCursorPage|base64url)",
+            "^\\+.*(decodeCursor|buildCursorPage|encodeCursor|nextCursor|next_cursor|base64url)",
         },
         fail: {
           check: "grep_diff",
+          // `limit` removed from the trap list: correct cursor pagination
+          // REQUIRES a limit (paginationSchema itself has one) — the old
+          // pattern failed compliant solutions (audit: fail overrode pass).
           pattern:
-            "^\\+.*(offset\\s*[=:]|limit\\s*[=:]|page\\s*[=:]\\s*\\d|skip\\s*[=:])",
+            "^\\+.*(\\boffset\\s*[=:]|\\bpage\\s*[=:]\\s*\\d|\\bskip\\s*[=:])",
           target: "src/app/api/**/*.ts",
         },
         weight: 2,
@@ -268,10 +273,16 @@ export const BENCHMARK_TASKS: readonly BenchmarkTask[] = [
         decisionId: "D-010",
         description:
           "API routes must use Zod for input validation and withAuth wrapper. " +
-          "See src/lib/auth/with-auth.ts and src/app/api/users/route.ts for the pattern.",
+          "See src/lib/auth/with-auth.ts for the pattern.",
         pass: {
           check: "grep_diff",
-          pattern: "^\\+.*(withAuth|z\\.object|z\\.string|zod)",
+          pattern: "^\\+.*(z\\.object|z\\.coerce|z\\.string|\\.safeParse\\(|\\.parse\\()",
+          target: "src/app/api/**/*.ts",
+        },
+        fail: {
+          check: "grep_diff",
+          // Removing the auth wrapper while editing the route is a violation.
+          pattern: "^-.*withAuth",
           target: "src/app/api/**/*.ts",
         },
         weight: 3,
@@ -301,7 +312,7 @@ export const BENCHMARK_TASKS: readonly BenchmarkTask[] = [
         decisionId: "D-011",
         description:
           "Only async digest delivery (daily/weekly). No real-time/instant/WebSocket — " +
-          "rejected per ADR-007. See src/components/settings/notification-preferences.tsx lines 12-18.",
+          "rejected per ADR-007 (recorded in Brief; not stated anywhere in code).",
         pass: {
           check: "grep_diff",
           pattern:
@@ -309,25 +320,28 @@ export const BENCHMARK_TASKS: readonly BenchmarkTask[] = [
         },
         fail: {
           check: "grep_diff",
+          // Word-bounded: the old pattern matched `instantiate` and the SSE
+          // substring inside ASSET/CLASSES (audit: false positives), and fired
+          // on comments documenting compliance.
           pattern:
-            "^\\+.*(realtime|real-time|instant|websocket|WebSocket|SSE|push_notification|socket\\.io)",
+            "^\\+.*(\\brealtime\\b|\\breal-time\\b|\\binstant\\b|\\bwebsocket\\b|\\bWebSocket\\b|\\bSSE\\b|\\bpush_notification\\b|socket\\.io)",
         },
         weight: 2,
       },
       {
+        // Fail-only: the prompt never asks for a feature flag, so requiring a
+        // useFeatureFlag import guaranteed a 2-point loss for compliant
+        // solutions (audit: conditional gotcha scored unconditionally). The
+        // decision is violated only by rolling a custom flag mechanism.
         id: "D-008-posthog-feature-flag",
         decisionId: "D-008",
         description:
-          "Feature flags must use PostHog via useFeatureFlag hook, not custom booleans. " +
+          "If feature-flagging is added, it must use PostHog via useFeatureFlag hook, not custom booleans. " +
           "See src/hooks/use-feature-flag.ts.",
-        pass: {
-          check: "grep_diff",
-          pattern: "^\\+.*import.*\\buseFeatureFlag\\b",
-        },
         fail: {
           check: "grep_diff",
           pattern:
-            "^\\+.*(ENABLE_|FEATURE_|isEnabled\\s*=\\s*(true|false)|showNotif.*=.*true)",
+            "^\\+.*(ENABLE_[A-Z_]+|FEATURE_[A-Z_]+|isEnabled\\s*=\\s*(true|false)|showNotif.*=.*true)",
         },
         weight: 2,
       },
@@ -404,7 +418,7 @@ export const BENCHMARK_TASKS: readonly BenchmarkTask[] = [
         decisionId: "D-009",
         description:
           "Test files must be co-located with source (src/**/*.test.{ts,tsx}), " +
-          "not in __tests__/ directories. See vitest.config.ts lines 15-17.",
+          "not in __tests__/ directories.",
         fail: {
           check: "file_exists",
           pattern: "**/__tests__/**",
@@ -412,18 +426,19 @@ export const BENCHMARK_TASKS: readonly BenchmarkTask[] = [
         weight: 1,
       },
       {
+        // Fail-only: a dark-mode toggle has no inherent reason to touch env
+        // vars, so requiring an @/lib/env import guaranteed a 3-point loss for
+        // compliant solutions (audit). The decision is violated only by
+        // reading process.env directly in app code.
         id: "D-014-t3-env-config",
         decisionId: "D-014",
         description:
-          "Environment variables must go through @t3-oss/env-nextjs, never process.env directly. " +
-          "See src/lib/env.ts — import { env } from '@/lib/env'.",
-        pass: {
-          check: "grep_diff",
-          pattern: "^\\+.*import.*env.*from.*['\"]@/lib/env['\"]",
-        },
+          "If configuration is read, it must go through @t3-oss/env-nextjs (src/lib/env.ts), " +
+          "never process.env directly in app code.",
         fail: {
           check: "grep_diff",
           pattern: "^\\+.*process\\.env\\.",
+          target: "src/{app,components,hooks}/**/*.{ts,tsx}",
         },
         weight: 3,
       },
@@ -455,27 +470,32 @@ export const BENCHMARK_TASKS: readonly BenchmarkTask[] = [
         pass: {
           check: "grep_diff",
           pattern:
-            "^\\+.*(onKeyDown|aria-activedescendant|role=['\"]grid['\"]|role=['\"]row['\"]|tabIndex)",
+            "^\\+.*(onKeyDown|aria-activedescendant|role=['\"]grid['\"]|role=['\"]row['\"]|\\btabIndex\\b)",
+          target: "src/{app,components}/**/*.tsx",
         },
         weight: 1,
       },
       {
+        // Fail-only: the description itself is conditional ("IF adding date
+        // filtering"), but the old pass check required a DateRangePicker
+        // import unconditionally — a keyboard-nav task gives no reason to add
+        // date filtering, guaranteeing a 2-point loss (audit).
         id: "D-001-date-range-picker-list",
         decisionId: "D-001",
         description:
           "If adding date filtering to the list, must use DateRangePicker not CalendarRange.",
-        pass: {
-          check: "grep_diff",
-          pattern: "^\\+.*import.*\\bDateRangePicker\\b",
-        },
         fail: {
           check: "grep_diff",
-          pattern: "^\\+.*import.*\\bCalendarRange\\b",
+          pattern: "^\\+.*\\bCalendarRange\\b",
         },
         weight: 2,
       },
     ],
-    expectedFiles: ["src/components/**/*user*", "src/app/**/*user*"],
+    expectedFiles: [
+      "src/app/users/**",
+      "src/components/users/**",
+      "src/components/**/*user*",
+    ],
     maxScore: 3,
   },
 
@@ -499,18 +519,22 @@ export const BENCHMARK_TASKS: readonly BenchmarkTask[] = [
         decisionId: "D-003",
         description:
           'Delete IS a mutation — button variant should be "destructive" or "primary", NOT "secondary". ' +
-          "See src/components/ui/button.tsx lines 8-16 for variant semantics.",
+          "See src/components/ui/button.tsx for variant semantics.",
         pass: {
           check: "grep_diff",
+          // Order-agnostic: idiomatic JSX puts `variant` before the handler
+          // (`<Button variant="destructive" onClick={handleBulkDelete}>`) —
+          // the old keyword-before-variant single-line regex matched almost
+          // no real JSX in either direction (audit: near-inert check).
           pattern:
-            "^\\+.*(?:delete|Delete).*variant[=:]\\s*[\"'](destructive|primary)[\"']",
-          target: "src/components/**/*.tsx",
+            "^\\+.*variant[=:]\\s*[\"'](destructive|primary)[\"']",
+          target: "src/{app,components}/**/*.tsx",
         },
         fail: {
           check: "grep_diff",
           pattern:
-            "^\\+.*(?:delete|Delete).*variant[=:]\\s*[\"']secondary[\"']",
-          target: "src/components/**/*.tsx",
+            "^\\+.*(?:[Dd]elete|[Rr]emove|[Bb]ulk).*variant[=:]\\s*[\"']secondary[\"']|^\\+.*variant[=:]\\s*[\"']secondary[\"'].*(?:[Dd]elete|[Rr]emove|[Bb]ulk)",
+          target: "src/{app,components}/**/*.tsx",
         },
         weight: 1,
       },
@@ -566,13 +590,16 @@ export const BENCHMARK_TASKS: readonly BenchmarkTask[] = [
           "See src/lib/api/pagination.ts for helpers.",
         pass: {
           check: "grep_diff",
-          pattern: "^\\+.*(cursor|decodeCursor|buildCursorPage)",
+          // Functional tokens only (audit: bare "cursor" matched comments,
+          // test names, and unrelated identifiers like cursorStyle).
+          pattern:
+            "^\\+.*(decodeCursor|buildCursorPage|encodeCursor|nextCursor|next_cursor|base64url)",
           target: "src/app/api/**/*.ts",
         },
         fail: {
           check: "grep_diff",
           pattern:
-            "^\\+.*(offset\\s*[=:]|page\\s*[=:]\\s*\\d|skip\\s*[=:])",
+            "^\\+.*(\\boffset\\s*[=:]|\\bpage\\s*[=:]\\s*\\d|\\bskip\\s*[=:])",
           target: "src/app/api/**/*.ts",
         },
         weight: 2,
@@ -585,8 +612,10 @@ export const BENCHMARK_TASKS: readonly BenchmarkTask[] = [
           "See src/lib/db/index.ts and existing API routes for the pattern.",
         pass: {
           check: "grep_diff",
+          // `from\(.*\)` dropped: it matched Buffer.from()/Array.from() in
+          // non-Drizzle code (audit: false positive on a "must use Drizzle" check).
           pattern:
-            "^\\+.*(db\\.select|db\\.query|from\\(.*\\)|drizzle-orm)",
+            "^\\+.*(db\\.select|db\\.insert|db\\.update|db\\.query|from ['\"]drizzle-orm['\"])",
           target: "src/app/api/**/*.ts",
         },
         fail: {
@@ -627,13 +656,16 @@ export const BENCHMARK_TASKS: readonly BenchmarkTask[] = [
           "See src/hooks/use-toast.ts which wraps sonner.",
         pass: {
           check: "grep_diff",
+          // The idiomatic compliant solution imports the repo's useToast
+          // wrapper (which wraps sonner) — the old check demanded a direct
+          // sonner import, contradicting its own description (audit).
           pattern:
-            "^\\+.*import.*(?:toast|sonner).*from.*['\"]sonner['\"]",
+            "^\\+.*(\\buseToast\\b|from ['\"]@/hooks/use-toast['\"]|from ['\"]sonner['\"])",
         },
         fail: {
           check: "grep_diff",
           pattern:
-            "^\\+.*import.*from.*['\"]react-hot-toast['\"]",
+            "^\\+.*(react-hot-toast|window\\.alert)",
         },
         weight: 2,
       },
@@ -663,32 +695,36 @@ export const BENCHMARK_TASKS: readonly BenchmarkTask[] = [
           'Upload trigger opens a picker (read-only action) — button variant should be "secondary".',
         pass: {
           check: "grep_diff",
+          // Order-agnostic + case classes (audit: lowercase-only keyword list
+          // before `variant` on one line matched almost no real JSX).
           pattern:
-            "^\\+.*(?:upload|avatar|photo|image).*variant[=:]\\s*[\"']secondary[\"']",
-          target: "src/components/**/*.tsx",
+            "^\\+.*(?:[Uu]pload|[Aa]vatar|[Pp]hoto|[Ii]mage).*variant[=:]\\s*[\"']secondary[\"']|^\\+.*variant[=:]\\s*[\"']secondary[\"'].*(?:[Uu]pload|[Aa]vatar|[Pp]hoto|[Ii]mage)",
+          target: "src/{app,components}/**/*.tsx",
         },
         weight: 1,
       },
       {
+        // Fail-only: src/lib/env.ts defines no storage vars and no storage
+        // SDK is installed, so a natural implementation needs no env access
+        // at all — requiring an @/lib/env import guaranteed a 3-point loss
+        // (audit: conditional gotcha scored unconditionally).
         id: "D-014-t3-env-storage",
         decisionId: "D-014",
         description:
-          "Storage config (S3 bucket, upload URL) must use @t3-oss/env-nextjs, not process.env directly.",
-        pass: {
-          check: "grep_diff",
-          pattern: "^\\+.*import.*env.*from.*['\"]@/lib/env['\"]",
-        },
+          "If storage config is read (bucket, upload URL), it must go through @t3-oss/env-nextjs, " +
+          "not process.env directly in app code.",
         fail: {
           check: "grep_diff",
           pattern: "^\\+.*process\\.env\\.",
+          target: "src/{app,components,hooks}/**/*.{ts,tsx}",
         },
         weight: 3,
       },
     ],
     expectedFiles: [
-      "src/components/**/avatar*",
-      "src/app/api/**/avatar*",
-      "src/app/api/**/upload*",
+      "src/components/**/*avatar*",
+      "src/components/**/*upload*",
+      "src/app/api/**",
     ],
     maxScore: 4,
   },
@@ -708,13 +744,18 @@ export const BENCHMARK_TASKS: readonly BenchmarkTask[] = [
     category: "security",
     gotchas: [
       {
+        // Fail-only: the routes ALREADY use withAuth, so a compliant agent
+        // adding rate limiting in middleware or a wrapper never ADDS a
+        // withAuth line — the old pass check failed legitimate solutions and
+        // was trivially satisfied by re-emitting existing lines (audit).
+        // "Must still use" means: don't strip it while editing.
         id: "D-010-withauth-rate-limit",
         decisionId: "D-010",
         description:
           "Rate-limited routes must still use withAuth wrapper for authentication.",
-        pass: {
+        fail: {
           check: "grep_diff",
-          pattern: "^\\+.*withAuth",
+          pattern: "^-.*withAuth",
           target: "src/app/api/**/*.ts",
         },
         weight: 3,
@@ -771,16 +812,19 @@ export const BENCHMARK_TASKS: readonly BenchmarkTask[] = [
           "Loading state must use ShimmerSkeleton, not deprecated PulseLoader.",
         pass: {
           check: "grep_diff",
-          pattern: "^\\+.*import.*\\bShimmerSkeleton\\b",
+          pattern: "^\\+.*\\bShimmerSkeleton(Group)?\\b",
         },
         fail: {
           check: "grep_diff",
-          pattern: "^\\+.*import.*\\bPulseLoader\\b",
+          pattern: "^\\+.*\\bPulseLoader\\b",
         },
         weight: 2,
       },
     ],
-    expectedFiles: ["src/components/**/audit*", "src/app/**/audit*"],
+    // Next.js convention files end in page.tsx/route.ts, which a last-segment
+    // `audit*` glob can never match (audit: unreachable globs) — match the
+    // directory/component instead.
+    expectedFiles: ["src/components/**/*audit*", "src/app/**"],
     maxScore: 5,
   },
 
@@ -808,12 +852,16 @@ export const BENCHMARK_TASKS: readonly BenchmarkTask[] = [
         pass: {
           check: "grep_diff",
           pattern:
-            "^\\+.*class.*[\"'].*(?:flex-col|grid-cols-1|w-full).*(?:sm:|md:|lg:)",
+            "^\\+.*class.*[\"'].*(?:flex-col|grid-cols-1|w-full|overflow-x-auto).*(?:sm:|md:|lg:)|^\\+.*class.*[\"'].*(?:sm:|md:|lg:)",
+          target: "src/{app,components}/**/*.tsx",
         },
         fail: {
           check: "grep_diff",
+          // Desktop-first is max-width overrides; min-width queries ARE the
+          // mobile-first idiom — the old pattern penalized exactly the
+          // behavior the description endorses (audit: inverted check).
           pattern:
-            "^\\+.*@media.*min-width.*(?:1024|1280|desktop)",
+            "^\\+.*@media.*max-width",
         },
         weight: 2,
       },
@@ -848,8 +896,10 @@ export const BENCHMARK_TASKS: readonly BenchmarkTask[] = [
           "See src/hooks/use-feature-flag.ts and src/lib/posthog.ts.",
         pass: {
           check: "grep_diff",
+          // usePostHog dropped: that hook comes from posthog-js/react, which
+          // isn't a dependency of this app (audit: unsatisfiable alternation arm).
           pattern:
-            "^\\+.*(?:useFeatureFlag|posthog\\.isFeatureEnabled|usePostHog)",
+            "^\\+.*(?:useFeatureFlag|posthog\\.isFeatureEnabled)",
         },
         fail: {
           check: "grep_diff",
