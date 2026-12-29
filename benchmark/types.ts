@@ -56,6 +56,8 @@ export interface RunOptions {
   includeDistractors: boolean;
   /** Additionally include the 360-decision XL corpus (corpus-scale sweeps). */
   includeXl: boolean;
+  /** Additionally include the two 500-decision XXL corpora (~1,500-decision rung). */
+  includeXxl: boolean;
   /** Required for "B" (not "B-lookup"): BRIEF_API_URL / BRIEF_API_KEY. */
   briefApiUrl?: string;
   briefApiKey?: string;

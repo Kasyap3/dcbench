@@ -79,6 +79,7 @@ const DRY_RUN = process.argv.includes('--dry-run');
 // textfile --distractors flag in lockstep with whether you seeded these.
 const WITH_DISTRACTORS = process.argv.includes('--distractors');
 const WITH_XL = process.argv.includes('--xl');
+const WITH_XXL = process.argv.includes('--xxl');
 // --stage 1|2: which seeding stage to run (see header). Default 1.
 const STAGE = getArg('stage') || '1';
 if (STAGE !== '1' && STAGE !== '2') {
@@ -285,12 +286,16 @@ async function seedDecisions(): Promise<{ counts: SeedCounts; entities: Snapshot
   const corpus: DecisionPayload[] = [...BENCHMARK_DECISIONS];
   if (WITH_DISTRACTORS) corpus.push(...(require('./seed-data-distractors') as { DISTRACTOR_DECISIONS: DecisionPayload[] }).DISTRACTOR_DECISIONS);
   if (WITH_XL) corpus.push(...(require('./seed-data-distractors-xl') as { DISTRACTOR_DECISIONS_XL: DecisionPayload[] }).DISTRACTOR_DECISIONS_XL);
+  if (WITH_XXL) {
+    corpus.push(...(require('./seed-data-distractors-xxl-a') as { DISTRACTOR_DECISIONS_XXL_A: DecisionPayload[] }).DISTRACTOR_DECISIONS_XXL_A);
+    corpus.push(...(require('./seed-data-distractors-xxl-b') as { DISTRACTOR_DECISIONS_XXL_B: DecisionPayload[] }).DISTRACTOR_DECISIONS_XXL_B);
+  }
   if (WITH_DISTRACTORS) console.log(`  (including ${corpus.length - BENCHMARK_DECISIONS.length} distractor decisions)`);
   const counts: SeedCounts = { created: 0, skipped: 0, failed: 0 };
   const entities: SnapshotDecision[] = [];
 
   // Load existing decisions for idempotency
-  const { decisions: existing } = await apiGet<{ decisions: Array<{ decision: string; id: string; topic: string }> }>('/decisions?limit=1000');
+  const { decisions: existing } = await apiGet<{ decisions: Array<{ decision: string; id: string; topic: string }> }>('/decisions?limit=2000');
 
   for (const d of corpus) {
     try {
@@ -529,7 +534,7 @@ async function runStage2(): Promise<number> {
   const entities: SnapshotRevision[] = [];
 
   // Load existing decisions for idempotency (same mechanism as stage 1).
-  const { decisions: existing } = await apiGet<{ decisions: Array<{ decision: string; id: string; topic: string }> }>('/decisions?limit=1000');
+  const { decisions: existing } = await apiGet<{ decisions: Array<{ decision: string; id: string; topic: string }> }>('/decisions?limit=2000');
 
   for (const { event, supersededId } of plan) {
     try {
@@ -582,7 +587,7 @@ async function runStage2(): Promise<number> {
   // (stripMarkdownForDecisions). Discrepancies are reportable findings for
   // the evolution round, not errors.
   try {
-    const { decisions: after } = await apiGet<{ decisions: Array<{ decision: string; id: string }> }>('/decisions?limit=1000');
+    const { decisions: after } = await apiGet<{ decisions: Array<{ decision: string; id: string }> }>('/decisions?limit=2000');
     for (const ent of entities) {
       const stored = after?.find((d) => d.id === ent.id);
       if (stored && stored.decision !== ent.decision) {

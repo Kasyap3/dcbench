@@ -159,6 +159,9 @@ function parseArgs(): RunOptions {
   // flags you run with, or configs see mismatched corpora.
   const includeXl = args.includes("--xl");
 
+  // --xxl: the ~1,500-decision rung (adds both 500-decision XXL files).
+  const includeXxl = args.includes("--xxl");
+
   // Brief API creds for Config B (full build). Falls back to env vars, same as seed.ts.
   const briefApiUrl = getArgValue(args, "--brief-api-url") || process.env.BRIEF_API_URL;
   const briefApiKey = getArgValue(args, "--brief-api-key") || process.env.BRIEF_API_KEY;
@@ -173,6 +176,7 @@ function parseArgs(): RunOptions {
     model,
     includeDistractors,
     includeXl,
+    includeXxl,
     briefApiUrl,
     briefApiKey,
   };
