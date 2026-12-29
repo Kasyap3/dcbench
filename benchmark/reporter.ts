@@ -146,6 +146,9 @@ function computeSummary(
   if (configs.includes("textfile-append")) {
     summary.configTextfileAppend = computeConfigSummary(results, "textfile-append");
   }
+  if (configs.includes("textfile-exhaust")) {
+    summary.configTextfileExhaust = computeConfigSummary(results, "textfile-exhaust");
+  }
   if (configs.includes("textfile-edited")) {
     summary.configTextfileEdited = computeConfigSummary(results, "textfile-edited");
   }
@@ -206,6 +209,7 @@ function buildMarkdown(report: BenchmarkReport): string {
     B: "Config B (Full build)",
     "B-lookup": "Config B-lookup (retrieval only — NOT the paper's result)",
     textfile: "Config textfile (plain decision dump — no Brief)",
+    "textfile-exhaust": "Config textfile-exhaust (raw organizational exhaust — the realistic DIY dump)",
     "textfile-append": "Config textfile-append (append-only decision log — no Brief)",
     "textfile-edited":
       "Config textfile-edited — hand-curated current state (subsidized curation baseline)",

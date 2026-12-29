@@ -40,7 +40,8 @@ export type BenchmarkConfig =
   | "B-lookup"
   | "textfile"
   | "textfile-append"
-  | "textfile-edited";
+  | "textfile-edited"
+  | "textfile-exhaust";
 
 export interface RunOptions {
   configs: BenchmarkConfig[];
@@ -135,6 +136,7 @@ export interface BenchmarkSummary {
   /** Retrieval-only mode. Reported separately so it's never confused with configB. */
   configBLookup?: ConfigSummary;
   configTextfile?: ConfigSummary;
+  configTextfileExhaust?: ConfigSummary;
   /** Evolution round: append-only decision log (revisions appended, dated). */
   configTextfileAppend?: ConfigSummary;
   /** Evolution round: hand-curated current state — subsidized curation baseline. */

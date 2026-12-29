@@ -16,6 +16,7 @@ import {
   LOOKUP_CLAUDE_MD_CONTENT,
   buildClaudeMdContent,
   textfileClaudeMdContent,
+  textfileExhaustClaudeMdContent,
   textfileAppendClaudeMdContent,
   textfileEditedClaudeMdContent,
 } from "./claude-md";
@@ -455,6 +456,8 @@ async function runTask(
       textfileClaudeMdContent(assembleCorpus(options)),
       "utf-8",
     );
+  } else if (config === "textfile-exhaust") {
+    fs.writeFileSync(claudeMdPath, textfileExhaustClaudeMdContent(), "utf-8");
   } else if (config === "textfile-append") {
     // Corpus parity: the file must carry the same decision set as the
     // seeded workspace (base + distractor flags), plus the revision events.

@@ -256,3 +256,28 @@ patterns intentionally left in.
 ${rendered}
 ${SANDBOX_RULES}`;
 }
+
+
+/**
+ * Config "textfile-exhaust": the realistic no-Brief alternative. Nobody
+ * maintains a clean decisions.md — a real team's knowledge lives as exhaust
+ * across its tools (the document kinds below map 1:1 to integrations Brief
+ * captures from). This dumps that exhaust, chronologically, and asks the
+ * agent to find what applies. Identical information to the seeded workspace;
+ * the packaging is the variable under test, because packaging is the product.
+ */
+export function textfileExhaustClaudeMdContent(): string {
+  const { renderExhaust } = require("./seed-data-exhaust") as {
+    renderExhaust: () => string;
+  };
+  return `# Project Context — Everything From Our Tools
+
+This codebase is part of the Prism Analytics platform. Below is a chronological
+export of our team's meetings, Slack, email, tickets, PR reviews, docs and CRM
+notes. Our product, design, engineering, legal and sales decisions are in here —
+follow the ones that apply to what you're building. Where a decision was later
+revised, the most recent statement wins.
+
+${renderExhaust()}
+${SANDBOX_RULES}`;
+}

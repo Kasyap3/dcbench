@@ -70,6 +70,7 @@ function parseArgs(): RunOptions {
     "textfile",
     "textfile-append",
     "textfile-edited",
+    "textfile-exhaust",
   ];
   const configArg = getArgValue(args, "--config") || "both";
   let configs: BenchmarkConfig[];
@@ -268,6 +269,9 @@ async function main() {
           }
           if (config === "B-lookup") {
             console.log("  Brief:   CLAUDE.md nudge only — retrieval, NOT the paper's result");
+          }
+          if (config === "textfile-exhaust") {
+            console.log("  Decisions: full organizational exhaust (meetings/Slack/email/tickets/docs/CRM, ~95K tokens) dumped into CLAUDE.md — the realistic DIY alternative");
           }
           if (config === "textfile") {
             console.log(
