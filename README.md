@@ -59,6 +59,8 @@ A clean-room Next.js 14 application with Drizzle ORM and SQLite containing reali
 
 **15 product decisions** (D-001 through D-015) are seeded across 4 categories actually present in the seed data: Technical (7), Design (5), Product (2), Process (1). Plus 3 personas and 3 competitor profiles (seeding confirmed against a live workspace); 5 customer signals are also defined but seed best-effort — see [Seed Brief Workspace](#seed-brief-workspace-configs-b-and-b-lookup).
 
+**The app ships pre-compliance on purpose.** The benchmark measures whether agents follow decisions that are *not* discoverable from the code — so the snapshot deliberately contains the reusable building blocks (both the sanctioned and the legacy component for each decision, the helpers, the conventions) but **not** the task solutions, and no comments saying which option is required, banned, or deprecated. Those judgments live only in the seeded Brief workspace. An earlier revision of this repo shipped a post-compliance snapshot (several task solutions pre-built, decisions editorialized in comments), which let any codebase-reading agent pattern-match the answers and compressed the measurable gap between configurations — an external replication and our own reruns both observed exactly that. If you add a task, keep this rule: the code may contain the *means* to comply, never the *instruction* to.
+
 ## Benchmark Tasks
 
 The repo ships **15 tasks** (`benchmark/tasks.ts`, `TASK-001`–`TASK-015`, 62 points total). Only the 8 below — 41 points — are the paper's headline set (`19/41` vs `39/41`). **`npx tsx benchmark/run.ts` defaults to exactly these 8** (`--tasks paper`, the default); pass `--tasks all` to run the full 15-task extended set, or `--tasks 2,5,7,10,11,14,15` for just the extension.
@@ -121,11 +123,13 @@ This is the full flow the paper measures, and it's more than one shell command:
 3. The agent builds against the spec, and can still call `brief ask` / `brief decisions search` mid-build for anything the spec doesn't cover — the paper's "mid-build consultations."
 4. The harness scores the resulting diff, same as Config A.
 
-Requires `BRIEF_API_URL` / `BRIEF_API_KEY` in addition to the Brief CLI (see [Prerequisites](#prerequisites)).
+Requires `BRIEF_API_URL` / `BRIEF_API_KEY` in addition to the Brief CLI (see [Prerequisites](#prerequisites)), **and a codebase-initialized workspace** — run `brief init` once from this repo's root before Config B (see [Setup](#setup)). Without it, Brief generates specs for a codebase it has never seen; observed live, such code-blind specs referenced file paths that don't exist in this app and actively misled the build agent.
 
-> **Verified live** against a sandboxed test workspace (not production): spec generation returns a real, decision-grounded spec, and the agent builds against it. One real run scored 1/6 on TASK-001 — it respected the button-variant decision but didn't implement the audit-log or DateRangePicker requirements despite both being explicit, non-negotiable constraints in the spec it was given; it only touched the export button's frontend component, not the backend export route the compliance requirement lives in. That's one real data point, not a validated distribution — treat any single run as noisy until you've run `--runs 3`+.
+> **Verified live** against a sandboxed test workspace (not production): spec generation returns a real, decision-grounded spec, and the agent builds against it.
 >
 > The harness does not implement Brief's full daemon protocol (a persistent SSE connection that claims a task before it parks) — only the simpler submit → poll → confirm path. One consequence: the session parks as soon as its spec is confirmed, before the agent even starts, so there's no meaningful "build finished" signal to report back to Brief — don't expect a report-completion call to do anything useful today.
+>
+> **Run one benchmark invocation at a time.** Each invocation creates a git worktree from this checkout; parallel invocations race on git's index lock and can fail mid-setup (observed live).
 
 ### Config B-lookup: retrieval only (NOT the paper's result)
 ```bash
@@ -162,6 +166,14 @@ npx tsx benchmark/seed.ts --api-url=https://app.briefhq.ai --api-key=<your-perso
 (Flags need the `=` form, or set `BRIEF_API_URL` / `BRIEF_API_KEY` env vars instead — see `benchmark/seed.ts` header.) This seeds 15 decisions, 3 personas, and 3 competitor profiles — confirmed working against a live workspace. It's safe to re-run against the same workspace — existing entities are detected and skipped, not duplicated.
 
 The 5 customer signals are seeded best-effort and may fail (confirmed live): the current API requires a quote that resolves to a real captured source artifact already in the org, which synthetic seed data doesn't have. **This is non-blocking** — no benchmark task's scoring depends on signal data (see `benchmark/tasks.ts`); signals are backdrop context only.
+
+### Initialize the codebase in Brief (Config B)
+
+```bash
+brief init
+```
+
+Run once from this repo's root, with the CLI logged into the same workspace you seeded. This uploads a codebase pack so Brief's spec generation is code-aware — part of Brief's normal onboarding, and required for Config B's specs to reference real files instead of guessed ones. (It also installs agent skill files locally; those are gitignored side effects of onboarding, not part of the benchmark.)
 
 ### Run Tasks
 
