@@ -57,7 +57,7 @@ A clean-room Next.js 14 application with Drizzle ORM and SQLite containing reali
 - Design system components
 - Audit logging utilities
 
-**15 product decisions** (D-001 through D-015) are seeded across 4 categories actually present in the seed data: Technical (7), Design (5), Product (2), Process (1). Plus 3 personas, 5 customer signals, and 3 competitor profiles.
+**15 product decisions** (D-001 through D-015) are seeded across 4 categories actually present in the seed data: Technical (7), Design (5), Product (2), Process (1). Plus 3 personas and 3 competitor profiles (seeding confirmed against a live workspace); 5 customer signals are also defined but seed best-effort — see [Seed Brief Workspace](#seed-brief-workspace-configs-b-and-b-lookup).
 
 ## Benchmark Tasks
 
@@ -157,7 +157,9 @@ npm run db:push
 ```bash
 npx tsx benchmark/seed.ts --api-url=https://app.briefhq.ai --api-key=<your-personal-api-key>
 ```
-(Flags need the `=` form, or set `BRIEF_API_URL` / `BRIEF_API_KEY` env vars instead — see `benchmark/seed.ts` header.) This seeds 15 decisions, 3 personas, 5 customer signals, and 3 competitor profiles. It's safe to re-run against the same workspace — existing entities are detected and skipped, not duplicated.
+(Flags need the `=` form, or set `BRIEF_API_URL` / `BRIEF_API_KEY` env vars instead — see `benchmark/seed.ts` header.) This seeds 15 decisions, 3 personas, and 3 competitor profiles — confirmed working against a live workspace. It's safe to re-run against the same workspace — existing entities are detected and skipped, not duplicated.
+
+The 5 customer signals are seeded best-effort and may fail (confirmed live): the current API requires a quote that resolves to a real captured source artifact already in the org, which synthetic seed data doesn't have. **This is non-blocking** — no benchmark task's scoring depends on signal data (see `benchmark/tasks.ts`); signals are backdrop context only.
 
 ### Run Tasks
 

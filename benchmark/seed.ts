@@ -335,6 +335,17 @@ async function seedSignals(): Promise<{ counts: SeedCounts; entities: SnapshotSi
 
       // Not a server-side upsert — this script checks existing signals by theme
       // above and only POSTs when no match is found, same as personas/competitors.
+      //
+      // KNOWN LIMITATION (confirmed against a live workspace, not just read from
+      // docs): the current API requires a quote that resolves to an existing
+      // captured source artifact or Brief document already in the org — a bare
+      // `metadata.quotes` string is not sufficient evidence on its own. Seeding
+      // synthetic signals with no real backing artifact will 400 on a workspace
+      // that enforces this (web/shared/lib/research-customer-evidence.ts on
+      // origin/staging). This is non-blocking for the benchmark itself: no
+      // task's scoring (benchmark/tasks.ts) depends on signal data — signals are
+      // backdrop context only. Seeding is best-effort; failures here don't
+      // affect decision compliance scoring.
       const result = await apiPost<{ signal_id: string }>(
         '/research-signals',
         s
@@ -346,6 +357,12 @@ async function seedSignals(): Promise<{ counts: SeedCounts; entities: SnapshotSi
       console.error(`  ✗ ${s.theme.slice(0, 60)}: ${error instanceof Error ? error.message : 'Unknown error'}`);
       counts.failed++;
     }
+  }
+  if (counts.failed > 0) {
+    console.log(
+      '  (signal creation failures are expected on workspaces that enforce captured-quote evidence — ' +
+        'see the comment above seedSignals(). No benchmark task scoring depends on signal data.)',
+    );
   }
 
   return { counts, entities };

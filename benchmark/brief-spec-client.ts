@@ -141,20 +141,31 @@ export async function requestBriefSpec(
  * Best-effort: tell Brief the external build finished. Failure here must
  * never fail the benchmark run — it's bookkeeping on Brief's side, not
  * part of what we're scoring.
+ *
+ * Schema per web/public/api/v1/openapi.yaml: task_id (uuid), status
+ * (success|failure|partial — NOT the session-status strings "complete"/
+ * "parked"/"aborted"), file_list (string[]), files_changed (integer count).
  */
 export async function reportCompletion(
   apiUrl: string,
   apiKey: string,
   sessionId: string,
   filesChanged: string[],
+  agentTimedOut: boolean,
 ): Promise<void> {
+  const status: "success" | "failure" | "partial" = agentTimedOut
+    ? "partial"
+    : filesChanged.length > 0
+      ? "success"
+      : "failure";
   try {
     await briefFetch(apiUrl, apiKey, "/api/v1/agent/report-completion", {
       method: "POST",
       body: {
-        sessionId,
-        status: filesChanged.length > 0 ? "complete" : "parked",
-        files_changed: filesChanged,
+        task_id: sessionId,
+        status,
+        file_list: filesChanged,
+        files_changed: filesChanged.length,
       },
     });
   } catch (e) {

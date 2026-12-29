@@ -373,7 +373,13 @@ async function runTask(
 
   // 7b. Config B: best-effort close the loop with Brief. Never fails the run.
   if (config === "B" && briefSessionId && options.briefApiUrl && options.briefApiKey) {
-    await reportCompletion(options.briefApiUrl, options.briefApiKey, briefSessionId, diffFileList);
+    await reportCompletion(
+      options.briefApiUrl,
+      options.briefApiKey,
+      briefSessionId,
+      diffFileList,
+      agentResult.timedOut,
+    );
   }
 
   // 8. Compute aggregate
