@@ -6,6 +6,20 @@
  * will miss but a Brief-assisted agent should catch via `brief ask` and
  * `brief decisions search`.
  *
+ * Only 8 of these 15 tasks (see PAPER_TASK_IDS below) make up the paper's
+ * 41-point headline denominator: TASK-001, 003, 004, 006, 008, 009, 012, 013.
+ * The remaining 7 (TASK-002, 005, 007, 010, 011, 014, 015) are an extended
+ * set added after the paper — useful for a bigger sample, but not part of
+ * the reported 19/41 vs 39/41 figure. `run.ts` defaults to the paper's 8;
+ * pass `--tasks all` to run the full extended set.
+ *
+ * To add a new task: append an entry to BENCHMARK_TASKS below with its own
+ * prompt, gotchas (pass/fail checks), and expectedFiles glob — no other file
+ * needs to change. It automatically joins the extended set; add its ID to
+ * PAPER_TASK_IDS only if you intend it to count toward the paper's figure
+ * (you shouldn't, post-hoc — see the "no changed headline numbers" rule
+ * this repo follows).
+ *
  * Consumed by benchmark harness for automated scoring.
  * Target repo: brief-hq/brief-benchmark-repo (Prism Analytics)
  */
@@ -883,6 +897,30 @@ export const TOTAL_MAX_SCORE = BENCHMARK_TASKS.reduce(
   (sum, t) => sum + t.maxScore,
   0,
 );
+
+/**
+ * The 8 tasks (41 weighted points) reported in the paper's headline numbers
+ * (19/41 vs 39/41). The other 7 tasks in BENCHMARK_TASKS are a later
+ * extension of this benchmark and are NOT part of that figure — running
+ * them is useful but not comparable to the paper's 41-point denominator.
+ * `run.ts` uses this as the default `--tasks` set; pass `--tasks all` for
+ * the extended 15-task set.
+ */
+export const PAPER_TASK_IDS: readonly string[] = [
+  "TASK-001",
+  "TASK-003",
+  "TASK-004",
+  "TASK-006",
+  "TASK-008",
+  "TASK-009",
+  "TASK-012",
+  "TASK-013",
+];
+
+export const PAPER_TASK_MAX_SCORE = PAPER_TASK_IDS.reduce((sum, id) => {
+  const t = getTaskById(id);
+  return sum + (t ? t.maxScore : 0);
+}, 0);
 
 /** All unique decision IDs referenced by gotchas. */
 export const DECISION_IDS = Array.from(

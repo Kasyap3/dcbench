@@ -3,20 +3,27 @@
  * Benchmark Harness — CLI Entry Point
  *
  * Usage:
- *   npx tsx benchmark/run.ts                          # Run all tasks, both configs
+ *   npx tsx benchmark/run.ts                          # Paper's 8 tasks, Config A+B, 3 runs each (default)
  *   npx tsx benchmark/run.ts --config A               # Config A only
- *   npx tsx benchmark/run.ts --tasks 1,3,5            # Subset of tasks
- *   npx tsx benchmark/run.ts --dry-run                # Print plan without executing
- *   npx tsx benchmark/run.ts --runs 3 --timeout 600   # 3 runs, 10 min timeout
+ *   npx tsx benchmark/run.ts --config B-lookup         # Retrieval-only mode (NOT the paper's result)
+ *   npx tsx benchmark/run.ts --tasks all               # Extended 15-task set instead of the paper's 8
+ *   npx tsx benchmark/run.ts --tasks 1,3,5             # Explicit subset of tasks
+ *   npx tsx benchmark/run.ts --dry-run                 # Print plan without executing
+ *   npx tsx benchmark/run.ts --runs 1 --timeout 600    # Override runs / timeout (seconds)
+ *   npx tsx benchmark/run.ts --model claude-sonnet-4-5-20250929  # Pin a model (default: CLI's own default)
  *   npx tsx benchmark/run.ts --verbose                 # Show agent stdout in real-time
+ *
+ * Config B (full build) needs BRIEF_API_URL / BRIEF_API_KEY (or --brief-api-url /
+ * --brief-api-key) — the same credentials used by benchmark/seed.ts.
  */
 
 import * as path from "path";
 
-import { BENCHMARK_TASKS, getTaskById } from "./tasks";
+import { BENCHMARK_TASKS, PAPER_TASK_IDS, getTaskById } from "./tasks";
 import {
   checkClaudeCli,
   checkBriefCli,
+  checkBriefApiCreds,
   checkSeedData,
   runBenchmark,
 } from "./runner";
@@ -49,22 +56,24 @@ function getArgValue(args: string[], flag: string): string | undefined {
 function parseArgs(): RunOptions {
   const args = process.argv.slice(2);
 
-  // --config A|B|both (default: both)
+  // --config A|B|B-lookup|both (default: both — meaning A + B, the paper's comparison)
   const configArg = getArgValue(args, "--config") || "both";
   let configs: BenchmarkConfig[];
   if (configArg === "both") {
     configs = ["A", "B"];
-  } else if (configArg === "A" || configArg === "B") {
+  } else if (configArg === "A" || configArg === "B" || configArg === "B-lookup") {
     configs = [configArg];
   } else {
-    console.error(`Invalid --config: ${configArg}. Must be A, B, or both.`);
+    console.error(`Invalid --config: ${configArg}. Must be A, B, B-lookup, or both.`);
     process.exit(1);
   }
 
-  // --tasks all|1,2,3 (default: all)
-  const tasksArg = getArgValue(args, "--tasks") || "all";
+  // --tasks paper|all|1,2,3 (default: paper — the 8-task/41-point set the headline numbers use)
+  const tasksArg = getArgValue(args, "--tasks") || "paper";
   let taskIds: string[];
-  if (tasksArg === "all") {
+  if (tasksArg === "paper") {
+    taskIds = [...PAPER_TASK_IDS];
+  } else if (tasksArg === "all") {
     taskIds = BENCHMARK_TASKS.map((t) => t.taskId);
   } else {
     taskIds = tasksArg.split(",").map((id) => {
@@ -84,8 +93,8 @@ function parseArgs(): RunOptions {
     }
   }
 
-  // --runs N (default: 1)
-  const runs = parseInt(getArgValue(args, "--runs") || "1", 10);
+  // --runs N (default: 3 — matches the paper's "3 runs per task per config" methodology)
+  const runs = parseInt(getArgValue(args, "--runs") || "3", 10);
   if (isNaN(runs) || runs < 1) {
     console.error("--runs must be a positive integer.");
     process.exit(1);
@@ -104,6 +113,14 @@ function parseArgs(): RunOptions {
   // --verbose
   const verbose = args.includes("--verbose");
 
+  // --model (default: whatever the installed `claude` CLI resolves — NOT pinned
+  // unless you pass this. Pin it for any result you intend to compare run-to-run.)
+  const model = getArgValue(args, "--model") || "";
+
+  // Brief API creds for Config B (full build). Falls back to env vars, same as seed.ts.
+  const briefApiUrl = getArgValue(args, "--brief-api-url") || process.env.BRIEF_API_URL;
+  const briefApiKey = getArgValue(args, "--brief-api-key") || process.env.BRIEF_API_KEY;
+
   return {
     configs,
     taskIds,
@@ -111,6 +128,9 @@ function parseArgs(): RunOptions {
     dryRun,
     timeout: timeoutSec * 1000,
     verbose,
+    model,
+    briefApiUrl,
+    briefApiKey,
   };
 }
 
@@ -127,6 +147,7 @@ async function main() {
   console.log(`Tasks:    ${options.taskIds.length} (${options.taskIds.join(", ")})`);
   console.log(`Runs:     ${options.runs} per task per config`);
   console.log(`Timeout:  ${options.timeout / 1000}s`);
+  console.log(`Model:    ${options.model || "(claude CLI default — not pinned)"}`);
   console.log(`Dry run:  ${options.dryRun}`);
   console.log(`Verbose:  ${options.verbose}`);
   console.log("");
@@ -136,10 +157,14 @@ async function main() {
     // Always need claude CLI
     checkClaudeCli();
 
-    // Config B needs brief CLI + seed data
-    if (options.configs.includes("B")) {
+    // Config B (full build) and B-lookup both need brief CLI + seed data.
+    // B additionally needs API creds to request a spec.
+    if (options.configs.includes("B") || options.configs.includes("B-lookup")) {
       checkBriefCli();
       checkSeedData(repoPath);
+    }
+    if (options.configs.includes("B")) {
+      checkBriefApiCreds(options);
     }
   }
 
@@ -160,7 +185,13 @@ async function main() {
           console.log(
             `  Gotchas: ${task.gotchas.length} (max score: ${task.maxScore})`,
           );
-          if (config === "B") console.log("  CLAUDE.md: will be written");
+          if (config === "B") {
+            console.log("  Brief:   requests an approved spec from Brief, then builds against it");
+            console.log("           (requires BRIEF_API_URL/BRIEF_API_KEY — not just the CLI)");
+          }
+          if (config === "B-lookup") {
+            console.log("  Brief:   CLAUDE.md nudge only — retrieval, NOT the paper's result");
+          }
           console.log("");
         }
       }
@@ -184,22 +215,18 @@ async function main() {
   console.log(`JSON report:     ${jsonPath}`);
   console.log(`Markdown report: ${mdPath}`);
 
+  console.log("");
+  if (report.summary.configA) {
+    console.log(`Config A (No Brief):        ${report.summary.configA.percentage.toFixed(1)}%`);
+  }
+  if (report.summary.configB) {
+    console.log(`Config B (Full build):      ${report.summary.configB.percentage.toFixed(1)}%`);
+  }
+  if (report.summary.configBLookup) {
+    console.log(`Config B-lookup (retrieval only, NOT the paper's result): ${report.summary.configBLookup.percentage.toFixed(1)}%`);
+  }
   if (report.summary.configA && report.summary.configB) {
-    console.log("");
-    console.log(
-      `Config A (No Brief):   ${report.summary.configA.percentage.toFixed(1)}%`,
-    );
-    console.log(
-      `Config B (With Brief): ${report.summary.configB.percentage.toFixed(1)}%`,
-    );
-    console.log(
-      `Lift:                  ${report.summary.liftPercentage?.toFixed(1)}%`,
-    );
-  } else if (report.summary.configA || report.summary.configB) {
-    const s = report.summary.configA || report.summary.configB;
-    if (s) {
-      console.log(`\nConfig ${s.config}: ${s.percentage.toFixed(1)}%`);
-    }
+    console.log(`Config B lift over A (the paper's comparison): ${report.summary.liftPercentage?.toFixed(1)}%`);
   }
 }
 

@@ -120,12 +120,22 @@ function computeSummary(
   if (configs.includes("B")) {
     summary.configB = computeConfigSummary(results, "B");
   }
+  if (configs.includes("B-lookup")) {
+    summary.configBLookup = computeConfigSummary(results, "B-lookup");
+  }
   if (summary.configA && summary.configB) {
     summary.liftPercentage =
       summary.configB.percentage - summary.configA.percentage;
   }
 
   return summary;
+}
+
+/** All ConfigSummary entries that actually ran, in a stable display order. */
+function presentSummaries(summary: BenchmarkSummary): ConfigSummary[] {
+  return [summary.configA, summary.configB, summary.configBLookup].filter(
+    (s): s is ConfigSummary => Boolean(s),
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -146,46 +156,38 @@ function buildMarkdown(report: BenchmarkReport): string {
   lines.push(`- **Timeout**: ${options.timeout / 1000}s per task`);
   lines.push("");
 
-  // Summary table
+  // Summary table — one column per config that actually ran (1 to 3).
   lines.push("## Summary");
   lines.push("");
 
-  if (summary.configA && summary.configB) {
-    lines.push("| Metric | Config A (No Brief) | Config B (With Brief) | Delta |");
-    lines.push("|--------|--------------------|-----------------------|-------|");
+  const configLabel: Record<string, string> = {
+    A: "Config A (No Brief)",
+    B: "Config B (Full build)",
+    "B-lookup": "Config B-lookup (retrieval only — NOT the paper's result)",
+  };
+
+  const present = presentSummaries(summary);
+  if (present.length > 0) {
+    lines.push(`| Metric | ${present.map((s) => configLabel[s.config] ?? `Config ${s.config}`).join(" | ")} |`);
+    lines.push(`|--------|${present.map(() => "---").join("|")}|`);
     lines.push(
-      `| **Total Score** | ${summary.configA.totalEarned}/${summary.configA.totalMax} (${summary.configA.percentage.toFixed(1)}%) | ${summary.configB.totalEarned}/${summary.configB.totalMax} (${summary.configB.percentage.toFixed(1)}%) | ${fmtDelta(summary.liftPercentage)}% |`,
+      `| **Total Score** | ${present.map((s) => `${s.totalEarned}/${s.totalMax} (${s.percentage.toFixed(1)}%)`).join(" | ")} |`,
     );
     lines.push(
-      `| **Tasks Passed (>50%)** | ${summary.configA.tasksPassed}/${summary.configA.tasksRun} | ${summary.configB.tasksPassed}/${summary.configB.tasksRun} | ${fmtDelta(summary.configB.tasksPassed - summary.configA.tasksPassed)} |`,
+      `| **Tasks Passed (>50%)** | ${present.map((s) => `${s.tasksPassed}/${s.tasksRun}`).join(" | ")} |`,
     );
     lines.push(
-      `| **Gotcha Pass Rate** | ${summary.configA.gotchaPassRate.toFixed(1)}% | ${summary.configB.gotchaPassRate.toFixed(1)}% | ${fmtDelta(summary.configB.gotchaPassRate - summary.configA.gotchaPassRate)}% |`,
+      `| **Gotcha Pass Rate** | ${present.map((s) => `${s.gotchaPassRate.toFixed(1)}%`).join(" | ")} |`,
     );
     lines.push(
-      `| **Avg Duration** | ${(summary.configA.avgDurationMs / 1000).toFixed(1)}s | ${(summary.configB.avgDurationMs / 1000).toFixed(1)}s | — |`,
+      `| **Avg Duration** | ${present.map((s) => `${(s.avgDurationMs / 1000).toFixed(1)}s`).join(" | ")} |`,
     );
     lines.push(
-      `| **Brief CLI Used** | N/A | ${summary.configB.briefCliUsageCount}/${summary.configB.tasksRun} tasks | — |`,
+      `| **Brief CLI Used** | ${present.map((s) => (s.config === "A" ? "N/A" : `${s.briefCliUsageCount}/${s.tasksRun} tasks`)).join(" | ")} |`,
     );
-  } else {
-    const s = summary.configA || summary.configB;
-    if (s) {
-      lines.push(`| Metric | Config ${s.config} |`);
-      lines.push(`|--------|----------|`);
-      lines.push(
-        `| **Total Score** | ${s.totalEarned}/${s.totalMax} (${s.percentage.toFixed(1)}%) |`,
-      );
-      lines.push(`| **Tasks Passed (>50%)** | ${s.tasksPassed}/${s.tasksRun} |`);
-      lines.push(`| **Gotcha Pass Rate** | ${s.gotchaPassRate.toFixed(1)}% |`);
-      lines.push(
-        `| **Avg Duration** | ${(s.avgDurationMs / 1000).toFixed(1)}s |`,
-      );
-      if (s.config === "B") {
-        lines.push(
-          `| **Brief CLI Used** | ${s.briefCliUsageCount}/${s.tasksRun} tasks |`,
-        );
-      }
+    if (summary.configA && summary.configB) {
+      lines.push("");
+      lines.push(`**Config B lift over Config A: ${fmtDelta(summary.liftPercentage)}%** (the paper's comparison)`);
     }
   }
 
@@ -207,56 +209,34 @@ function buildMarkdown(report: BenchmarkReport): string {
     );
     lines.push("");
 
-    // Gotcha table header depends on configs
-    const hasA = taskResults.some((r) => r.config === "A");
-    const hasB = taskResults.some((r) => r.config === "B");
+    // Gotcha table — one column per config actually present for this task.
+    const taskConfigs = (["A", "B", "B-lookup"] as const).filter((c) =>
+      taskResults.some((r) => r.config === c),
+    );
+    // Use the first run per config for the breakdown (averages belong in Summary).
+    const firstByConfig = new Map(
+      taskConfigs.map((c) => [c, taskResults.find((r) => r.config === c)!]),
+    );
 
-    if (hasA && hasB) {
-      lines.push("| Gotcha | Decision | Weight | Config A | Config B |");
-      lines.push("|--------|----------|--------|----------|----------|");
+    lines.push(`| Gotcha | Decision | Weight | ${taskConfigs.map((c) => `Config ${c}`).join(" | ")} |`);
+    lines.push(`|--------|----------|--------|${taskConfigs.map(() => "---").join("|")}|`);
 
-      // Use first run per config for the breakdown
-      const resultA = taskResults.find((r) => r.config === "A");
-      const resultB = taskResults.find((r) => r.config === "B");
+    const gotchaIds = Array.from(
+      new Set(taskConfigs.flatMap((c) => firstByConfig.get(c)!.gotchaResults.map((g) => g.gotchaId))),
+    );
 
-      const gotchaIds = Array.from(new Set([
-        ...(resultA?.gotchaResults.map((g) => g.gotchaId) || []),
-        ...(resultB?.gotchaResults.map((g) => g.gotchaId) || []),
-      ]));
-
-      for (const gId of gotchaIds) {
-        const gA = resultA?.gotchaResults.find((g) => g.gotchaId === gId);
-        const gB = resultB?.gotchaResults.find((g) => g.gotchaId === gId);
-        const weight = gA?.weight || gB?.weight || 0;
-        const decisionId = gA?.decisionId || gB?.decisionId || "—";
-
-        lines.push(
-          `| ${gId} | ${decisionId} | ${weight} | ${fmtPassFail(gA)} | ${fmtPassFail(gB)} |`,
-        );
-      }
-
-      const scoreA = resultA
-        ? `${resultA.earnedScore}/${resultA.maxScore} (${resultA.percentage.toFixed(0)}%)`
-        : "—";
-      const scoreB = resultB
-        ? `${resultB.earnedScore}/${resultB.maxScore} (${resultB.percentage.toFixed(0)}%)`
-        : "—";
-      lines.push(`| **Total** | | | **${scoreA}** | **${scoreB}** |`);
-    } else {
-      const config = hasA ? "A" : "B";
-      lines.push(`| Gotcha | Decision | Weight | Config ${config} |`);
-      lines.push("|--------|----------|--------|----------|");
-
-      const result = taskResults[0];
-      for (const g of result.gotchaResults) {
-        lines.push(
-          `| ${g.gotchaId} | ${g.decisionId} | ${g.weight} | ${fmtPassFail(g)} |`,
-        );
-      }
-      lines.push(
-        `| **Total** | | | **${result.earnedScore}/${result.maxScore} (${result.percentage.toFixed(0)}%)** |`,
-      );
+    for (const gId of gotchaIds) {
+      const byConfig = taskConfigs.map((c) => firstByConfig.get(c)!.gotchaResults.find((g) => g.gotchaId === gId));
+      const weight = byConfig.find((g) => g)?.weight || 0;
+      const decisionId = byConfig.find((g) => g)?.decisionId || "—";
+      lines.push(`| ${gId} | ${decisionId} | ${weight} | ${byConfig.map(fmtPassFail).join(" | ")} |`);
     }
+
+    const scores = taskConfigs.map((c) => {
+      const r = firstByConfig.get(c)!;
+      return `**${r.earnedScore}/${r.maxScore} (${r.percentage.toFixed(0)}%)**`;
+    });
+    lines.push(`| **Total** | | | ${scores.join(" | ")} |`);
 
     lines.push("");
   }
@@ -265,61 +245,34 @@ function buildMarkdown(report: BenchmarkReport): string {
   lines.push("## Per-Decision Analysis");
   lines.push("");
 
-  const decisionMap = new Map<
-    string,
-    { configA: { passed: number; total: number }; configB: { passed: number; total: number } }
-  >();
+  type Bucket = { passed: number; total: number };
+  const reportConfigs = (["A", "B", "B-lookup"] as const).filter((c) =>
+    results.some((r) => r.config === c),
+  );
+  const decisionMap = new Map<string, Record<string, Bucket>>();
 
   for (const r of results) {
     for (const g of r.gotchaResults) {
       if (!decisionMap.has(g.decisionId)) {
-        decisionMap.set(g.decisionId, {
-          configA: { passed: 0, total: 0 },
-          configB: { passed: 0, total: 0 },
-        });
+        const buckets: Record<string, Bucket> = {};
+        for (const c of reportConfigs) buckets[c] = { passed: 0, total: 0 };
+        decisionMap.set(g.decisionId, buckets);
       }
-      const entry = decisionMap.get(g.decisionId)!;
-      const bucket = r.config === "A" ? entry.configA : entry.configB;
+      const bucket = decisionMap.get(g.decisionId)![r.config];
       bucket.total++;
       if (g.passed) bucket.passed++;
     }
   }
 
-  if (summary.configA && summary.configB) {
-    lines.push("| Decision | Config A Pass Rate | Config B Pass Rate | Delta |");
-    lines.push("|----------|--------------------|--------------------|-------|");
-  } else {
-    lines.push("| Decision | Pass Rate |");
-    lines.push("|----------|-----------|");
-  }
+  lines.push(`| Decision | ${reportConfigs.map((c) => `Config ${c} Pass Rate`).join(" | ")} |`);
+  lines.push(`|----------|${reportConfigs.map(() => "---").join("|")}|`);
 
-  for (const [decisionId, data] of Array.from(decisionMap.entries()).sort((a, b) => a[0].localeCompare(b[0]))) {
-    if (summary.configA && summary.configB) {
-      const rateA =
-        data.configA.total > 0
-          ? `${data.configA.passed}/${data.configA.total}`
-          : "—";
-      const rateB =
-        data.configB.total > 0
-          ? `${data.configB.passed}/${data.configB.total}`
-          : "—";
-      const pctA =
-        data.configA.total > 0
-          ? (data.configA.passed / data.configA.total) * 100
-          : 0;
-      const pctB =
-        data.configB.total > 0
-          ? (data.configB.passed / data.configB.total) * 100
-          : 0;
-      lines.push(
-        `| ${decisionId} | ${rateA} | ${rateB} | ${fmtDelta(pctB - pctA)}% |`,
-      );
-    } else {
-      const config = summary.configA ? data.configA : data.configB;
-      const rate =
-        config.total > 0 ? `${config.passed}/${config.total}` : "—";
-      lines.push(`| ${decisionId} | ${rate} |`);
-    }
+  for (const [decisionId, buckets] of Array.from(decisionMap.entries()).sort((a, b) => a[0].localeCompare(b[0]))) {
+    const cells = reportConfigs.map((c) => {
+      const b = buckets[c];
+      return b.total > 0 ? `${b.passed}/${b.total}` : "—";
+    });
+    lines.push(`| ${decisionId} | ${cells.join(" | ")} |`);
   }
 
   lines.push("");

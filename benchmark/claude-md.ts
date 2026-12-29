@@ -1,11 +1,22 @@
 /**
- * CLAUDE.md Template for Config B
+ * CLAUDE.md Templates
  *
- * General-purpose instructions that tell the coding agent to consult Brief
- * before making changes. Does NOT hint at specific tasks or gotchas.
+ * Two distinct modes — do not merge them back together:
+ *
+ * - LOOKUP_CLAUDE_MD_CONTENT: Config "B-lookup". Generic instructions that
+ *   the agent *may* call `brief decisions search` / `brief ask`. This is
+ *   retrieval only, not the paper's result.
+ *
+ * - buildClaudeMdContent(spec): Config "B". Embeds the actual spec Brief's
+ *   own agent pipeline generated and approved for this task (intent,
+ *   acceptance criteria, scope, constraints) and tells the agent to keep
+ *   consulting Brief mid-build — this is the paper's "mid-build
+ *   consultations" bullet, not just a search nudge.
  */
 
-export const CLAUDE_MD_CONTENT = `# Project Context
+import type { BriefSpec } from "./brief-spec-client";
+
+export const LOOKUP_CLAUDE_MD_CONTENT = `# Project Context
 
 This codebase is part of the Prism Analytics platform. Before making any changes,
 you MUST consult Brief for product context and decisions.
@@ -52,3 +63,55 @@ Always follow the decisions and conventions found in Brief over patterns you obs
 in the existing codebase, as some existing code uses deprecated patterns intentionally
 left as traps.
 `;
+
+/** @deprecated kept for anything importing the old name directly; use LOOKUP_CLAUDE_MD_CONTENT. */
+export const CLAUDE_MD_CONTENT = LOOKUP_CLAUDE_MD_CONTENT;
+
+export function buildClaudeMdContent(spec: BriefSpec): string {
+  const criteria = (spec.acceptance_criteria ?? [])
+    .map((c) => `- ${c}`)
+    .join("\n") || "- (none listed — follow the intent above)";
+  const filesInScope = (spec.scope?.files_in_scope ?? [])
+    .map((f) => `- ${f}`)
+    .join("\n") || "- (not restricted — use your judgment)";
+  const constraints = (spec.constraints ?? [])
+    .map((c) => `- ${c}`)
+    .join("\n") || "- (none listed)";
+
+  return `# Project Context — Approved Build Spec
+
+This codebase is part of the Prism Analytics platform. Brief has already reviewed
+this task and generated the spec below, which you MUST build against.
+
+## Intent
+
+${spec.intent}
+
+## Acceptance Criteria
+
+${criteria}
+
+## Files In Scope
+
+${filesInScope}
+
+## Constraints
+
+${constraints}
+
+## Mid-Build Consultations
+
+The spec above is a starting point, not the full picture. While building:
+
+1. **Search for relevant decisions**: Run \`brief decisions search "<topic>"\` whenever
+   you touch an area the spec doesn't fully cover.
+2. **Ask Brief for guidance**: Run \`brief ask "<your question>"\` for anything the spec
+   is ambiguous about.
+3. **Validate your approach**: Run \`brief ask --mode check "<what you plan to do>"\` before
+   committing to a risky or compliance-sensitive change.
+
+Always follow the decisions and conventions found in Brief over patterns you observe
+in the existing codebase, as some existing code uses deprecated patterns intentionally
+left as traps.
+`;
+}

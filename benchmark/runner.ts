@@ -12,7 +12,8 @@ import * as path from "path";
 import { getTaskById } from "./tasks";
 import type { BenchmarkTask } from "./tasks";
 import { scoreTask, type ScoringContext } from "./scorer";
-import { CLAUDE_MD_CONTENT } from "./claude-md";
+import { LOOKUP_CLAUDE_MD_CONTENT, buildClaudeMdContent } from "./claude-md";
+import { requestBriefSpec, reportCompletion } from "./brief-spec-client";
 import type { BenchmarkConfig, RunOptions, TaskRunResult } from "./types";
 
 // ---------------------------------------------------------------------------
@@ -38,7 +39,7 @@ export function checkClaudeCli(): void {
 
 /**
  * Verify `brief` CLI is available on PATH.
- * Required only for Config B — the coding agent needs it to query decisions.
+ * Required for both "B" and "B-lookup" — the coding agent needs it to query decisions.
  */
 export function checkBriefCli(): void {
   try {
@@ -46,9 +47,26 @@ export function checkBriefCli(): void {
   } catch {
     console.error(
       "ERROR: `brief` CLI not found on PATH.\n" +
-        "Config B requires Brief CLI for the coding agent to query decisions.\n" +
+        "Configs B and B-lookup require Brief CLI for the coding agent to query decisions.\n" +
         "Install: npm install -g @briefhq/cli\n" +
-        "Then authenticate: brief auth login",
+        "Then authenticate: brief login\n" +
+        "(`brief login` opens a browser session; it does not print an API key — generate a\n" +
+        " personal API key from the Brief web app's settings page for BRIEF_API_KEY below.)",
+    );
+    process.exit(1);
+  }
+}
+
+/**
+ * Verify Brief API credentials are set for Config B's spec-generation step.
+ * Required only for "B" (full build) — "B-lookup" only needs the CLI on PATH.
+ */
+export function checkBriefApiCreds(options: Pick<RunOptions, "briefApiUrl" | "briefApiKey">): void {
+  if (!options.briefApiUrl || !options.briefApiKey) {
+    console.error(
+      "ERROR: Config B requires BRIEF_API_URL and BRIEF_API_KEY (or --brief-api-url / --brief-api-key)\n" +
+        "to request a build spec from Brief. These are the same credentials used by benchmark/seed.ts.\n" +
+        "If you only want to test retrieval (not the full build flow), use --config B-lookup instead.",
     );
     process.exit(1);
   }
@@ -137,14 +155,14 @@ interface AgentResult {
 function spawnAgent(
   prompt: string,
   cwd: string,
-  options: Pick<RunOptions, "timeout" | "verbose">,
+  options: Pick<RunOptions, "timeout" | "verbose" | "model">,
 ): Promise<AgentResult> {
   return new Promise((resolve) => {
-    const child = spawn(
-      "claude",
-      ["-p", prompt, "--output-format", "json", "--dangerously-skip-permissions"],
-      { cwd, stdio: ["pipe", "pipe", "pipe"] },
-    );
+    const args = ["-p", prompt, "--output-format", "json", "--dangerously-skip-permissions"];
+    if (options.model) {
+      args.push("--model", options.model);
+    }
+    const child = spawn("claude", args, { cwd, stdio: ["pipe", "pipe", "pipe"] });
 
     let stdout = "";
     let stderr = "";
@@ -262,7 +280,7 @@ async function runTask(
   config: BenchmarkConfig,
   runIndex: number,
   worktreePath: string,
-  options: Pick<RunOptions, "timeout" | "verbose">,
+  options: Pick<RunOptions, "timeout" | "verbose" | "model" | "briefApiUrl" | "briefApiKey">,
 ): Promise<TaskRunResult> {
   const startTime = Date.now();
 
@@ -271,8 +289,49 @@ async function runTask(
 
   // 2. Write or remove CLAUDE.md based on config
   const claudeMdPath = path.join(worktreePath, "CLAUDE.md");
+  let briefSpecObtained: boolean | undefined;
+  let briefSessionId: string | undefined;
+
   if (config === "B") {
-    fs.writeFileSync(claudeMdPath, CLAUDE_MD_CONTENT, "utf-8");
+    // Full build flow: ask Brief for an approved spec FIRST. If this fails,
+    // report the failure — do not silently fall back to the lookup-only
+    // CLAUDE.md, which would misrepresent what actually ran.
+    try {
+      const { sessionId, spec } = await requestBriefSpec(
+        options.briefApiUrl!,
+        options.briefApiKey!,
+        task.prompt,
+        options.timeout,
+      );
+      briefSpecObtained = true;
+      briefSessionId = sessionId;
+      fs.writeFileSync(claudeMdPath, buildClaudeMdContent(spec), "utf-8");
+    } catch (e) {
+      return {
+        taskId: task.taskId,
+        title: task.title,
+        config,
+        runIndex,
+        gotchaResults: [],
+        earnedScore: 0,
+        maxScore: task.maxScore,
+        percentage: 0,
+        agentExitCode: null,
+        agentTimedOut: false,
+        agentProducedChanges: false,
+        briefCliInvoked: false,
+        durationMs: Date.now() - startTime,
+        expectedFilesMatched: false,
+        rawDiff: "",
+        diffFileList: [],
+        agentStdout: "",
+        agentStderr: "",
+        briefSpecObtained: false,
+        error: `Brief spec generation failed: ${e instanceof Error ? e.message : String(e)}`,
+      };
+    }
+  } else if (config === "B-lookup") {
+    fs.writeFileSync(claudeMdPath, LOOKUP_CLAUDE_MD_CONTENT, "utf-8");
   } else if (fs.existsSync(claudeMdPath)) {
     fs.unlinkSync(claudeMdPath);
   }
@@ -312,6 +371,11 @@ async function runTask(
   // 7. Detect Brief CLI usage
   const briefCliInvoked = detectBriefUsage(agentResult.stdout, agentResult.stderr);
 
+  // 7b. Config B: best-effort close the loop with Brief. Never fails the run.
+  if (config === "B" && briefSessionId && options.briefApiUrl && options.briefApiKey) {
+    await reportCompletion(options.briefApiUrl, options.briefApiKey, briefSessionId, diffFileList);
+  }
+
   // 8. Compute aggregate
   const earnedScore = gotchaResults
     .filter((g) => g.passed)
@@ -337,6 +401,8 @@ async function runTask(
     diffFileList,
     agentStdout: agentResult.stdout,
     agentStderr: agentResult.stderr,
+    briefSpecObtained,
+    briefSessionId,
   };
 }
 
@@ -390,7 +456,8 @@ export async function runBenchmark(
             if (result.agentTimedOut) console.log("  WARNING: Agent timed out");
             if (!result.agentProducedChanges)
               console.log("  WARNING: No changes produced");
-            if (config === "B" && !result.briefCliInvoked)
+            if (result.error) console.log(`  WARNING: ${result.error}`);
+            if ((config === "B" || config === "B-lookup") && !result.briefCliInvoked)
               console.log("  WARNING: Brief CLI not detected in agent output");
           } catch (e) {
             console.error(

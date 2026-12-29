@@ -8,7 +8,16 @@
 // Configuration
 // ---------------------------------------------------------------------------
 
-export type BenchmarkConfig = "A" | "B";
+/**
+ * "B"        — full build flow: Brief generates + confirms a spec (the paper's
+ *              Config B), the agent builds against that spec and may still
+ *              consult `brief ask` / `brief decisions search` mid-build.
+ * "B-lookup" — retrieval only: the agent is just told it *may* call
+ *              `brief decisions search` / `brief ask`. This is NOT the paper's
+ *              result — kept as an explicitly separate, clearly labelled mode
+ *              so it can't be mistaken for Config B again.
+ */
+export type BenchmarkConfig = "A" | "B" | "B-lookup";
 
 export interface RunOptions {
   configs: BenchmarkConfig[];
@@ -17,6 +26,11 @@ export interface RunOptions {
   dryRun: boolean;
   timeout: number; // milliseconds
   verbose: boolean;
+  /** claude CLI model override, e.g. "claude-sonnet-4-5-20250929". Empty = CLI default. */
+  model: string;
+  /** Required for "B" (not "B-lookup"): BRIEF_API_URL / BRIEF_API_KEY. */
+  briefApiUrl?: string;
+  briefApiKey?: string;
 }
 
 // ---------------------------------------------------------------------------
@@ -54,6 +68,9 @@ export interface TaskRunResult {
   agentStdout: string;
   agentStderr: string;
   error?: string;
+  /** Config "B" only: did Brief's spec-generation step succeed before the agent ran? */
+  briefSpecObtained?: boolean;
+  briefSessionId?: string;
 }
 
 // ---------------------------------------------------------------------------
@@ -75,6 +92,9 @@ export interface ConfigSummary {
 export interface BenchmarkSummary {
   configA?: ConfigSummary;
   configB?: ConfigSummary;
+  /** Retrieval-only mode. Reported separately so it's never confused with configB. */
+  configBLookup?: ConfigSummary;
+  /** Config B (full build) lift over Config A. Undefined unless both ran. */
   liftPercentage?: number;
 }
 
