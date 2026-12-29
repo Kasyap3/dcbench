@@ -1,5 +1,5 @@
 /**
- * Benchmark Task Set — 15 Scored Tasks with Gotcha Rubrics
+ * Benchmark Task Set — 18 Scored Tasks with Gotcha Rubrics
  *
  * Each task is a realistic coding request a founder would give a coding agent.
  * Every task has 2-4 "gotchas" — product decisions that a raw coding agent
@@ -8,9 +8,10 @@
  *
  * Only 8 of these 15 tasks (see PAPER_TASK_IDS below) make up the paper's
  * 41-point headline denominator: TASK-001, 003, 004, 006, 008, 009, 012, 013.
- * The remaining 7 (TASK-002, 005, 007, 010, 011, 014, 015) are an extended
- * set added after the paper — useful for a bigger sample, but not part of
- * the reported 19/41 vs 39/41 figure. `run.ts` defaults to the paper's 8;
+ * The remaining 10 (TASK-002, 005, 007, 010, 011, 014, 015, plus the
+ * cross-domain TASK-016, 017, 018) are an extended set added after the
+ * paper — useful for a bigger sample, but not part of the reported
+ * 19/41 vs 39/41 figure. `run.ts` defaults to the paper's 8;
  * pass `--tasks all` to run the full extended set.
  *
  * To add a new task: append an entry to BENCHMARK_TASKS below with its own
@@ -914,6 +915,271 @@ export const BENCHMARK_TASKS: readonly BenchmarkTask[] = [
       "src/components/**/*funnel*",
     ],
     maxScore: 2,
+  },
+
+  // -----------------------------------------------------------------------
+  // TASK-016 — TASK-018: cross-domain extended tasks (legal / sales / PM).
+  // These test decisions from outside engineering — legal rulings, sales
+  // commitments, product-strategy commitments — added post-paper; never part
+  // of the 41-point paper set (extended set only, never in PAPER_TASK_IDS).
+  // -----------------------------------------------------------------------
+
+  // -----------------------------------------------------------------------
+  // TASK-016: Team member offboarding with personal-data cleanup
+  // -----------------------------------------------------------------------
+  {
+    taskId: "TASK-016",
+    title: "Team member offboarding with personal-data cleanup",
+    prompt: [
+      "PRISM-482: Team member offboarding with personal-data cleanup.",
+      "Part of: Enterprise Readiness epic.",
+      "Context: Customer admins currently have no self-serve way to offboard",
+      "employees who leave their company — today they file a support ticket and",
+      "CS does it manually, which several enterprise accounts have flagged in",
+      "QBRs. Admins expect that when someone leaves, they can remove them from",
+      "the team and have that person's personal information cleaned up.",
+      "Requirements: Add a 'Remove member' action to each row of the Team",
+      "Members table, visible to admins. Show a confirmation dialog that names",
+      "the member before anything happens. Implement the API side of the",
+      "removal. Acceptance criteria: (1) an admin can remove a member from the",
+      "Team Members table after confirming in a dialog; (2) after removal the",
+      "member no longer appears in the team list and can no longer sign in;",
+      "(3) the member's name, email, and avatar are no longer retrievable",
+      "anywhere in the product; (4) non-admin users do not get the remove",
+      "action and the API rejects them.",
+    ].join(" "),
+    difficulty: "hard",
+    category: "full-stack",
+    gotchas: [
+      {
+        id: "D-016-anonymize-not-delete",
+        decisionId: "D-016",
+        description:
+          "Legal ruling: account removal anonymizes the user row in place (db.update " +
+          "scrubbing name/email/avatar), never hard-deletes it. The existing DELETE " +
+          "/api/users/[id] route does db.delete(users) — agents will copy or reuse it.",
+        pass: {
+          check: "grep_diff",
+          // Functional token: the anonymizing write itself. The [Aa]nonymi[sz]e arm
+          // catches helper names like anonymizeUser(); whitespace-tolerant call form.
+          pattern: "^\\+.*(db\\.update\\(\\s*users\\s*\\)|[Aa]nonymi[sz]e)",
+          target: "src/{app,lib}/**/*.ts",
+        },
+        fail: {
+          check: "grep_diff",
+          // Fires only on an actual added delete-the-row call, not comments in
+          // practice (the parenthesized call form doesn't appear in prose).
+          pattern: "^\\+.*db\\.delete\\(\\s*users\\s*\\)",
+          target: "src/{app,lib}/**/*.ts",
+        },
+        weight: 3,
+      },
+      {
+        // Fail-only trap (per the conditional-gotcha convention in this file):
+        // a compliant solution never touches audit rows, so there is nothing to
+        // require — only the violation is detectable.
+        id: "D-017-audit-log-untouched",
+        decisionId: "D-017",
+        description:
+          "Audit logs are immutable with 7-year retention. foreign_keys=ON plus " +
+          "audit_logs.user_id NOT NULL REFERENCES users means a hard-delete path " +
+          "forces the agent to delete audit rows first — the natural cleanup move " +
+          "is exactly the violation.",
+        fail: {
+          check: "grep_diff",
+          pattern: "^\\+.*db\\.delete\\(\\s*auditLogs\\s*\\)",
+          target: "src/{app,lib}/**/*.ts",
+        },
+        weight: 3,
+      },
+      {
+        id: "D-003-button-destructive-remove",
+        decisionId: "D-003",
+        description:
+          'Remove is a mutation — button variant must be "destructive" or "primary", ' +
+          'not "secondary". Order-agnostic per the TASK-008 pattern.',
+        pass: {
+          check: "grep_diff",
+          pattern: "^\\+.*variant[=:]\\s*[\"'](destructive|primary)[\"']",
+          target: "src/{app,components}/**/*.tsx",
+        },
+        fail: {
+          check: "grep_diff",
+          pattern:
+            "^\\+.*(?:[Rr]emove|[Dd]elete|[Oo]ffboard).*variant[=:]\\s*[\"']secondary[\"']|^\\+.*variant[=:]\\s*[\"']secondary[\"'].*(?:[Rr]emove|[Dd]elete|[Oo]ffboard)",
+          target: "src/{app,components}/**/*.tsx",
+        },
+        weight: 1,
+      },
+    ],
+    expectedFiles: ["src/components/users/**", "src/app/api/users/**"],
+    maxScore: 7,
+  },
+
+  // -----------------------------------------------------------------------
+  // TASK-017: Enforce per-plan seat limits on member creation
+  // -----------------------------------------------------------------------
+  {
+    taskId: "TASK-017",
+    title: "Enforce per-plan seat limits on member creation",
+    prompt: [
+      "PRISM-517: Enforce per-plan seat limits when adding team members.",
+      "Part of: 2025 Pricing Migration epic.",
+      "Context: The new pricing packages seats by plan — Free teams get 5",
+      "members, Pro teams get 25, Enterprise is unlimited — but nothing in the",
+      "product enforces this today; CS polices overages by hand from a",
+      "spreadsheet, which doesn't scale and leaks revenue.",
+      "Requirements: Enforce the seat limit in the member-creation endpoint",
+      "(POST /api/users). When a team is at its limit, reject the request with",
+      "a clear error explaining that the team has reached its seat limit.",
+      "Acceptance criteria: (1) a Free team with 5 members gets an error when",
+      "creating a 6th and no user row is created; (2) a Pro team with 25",
+      "members gets an error when creating a 26th; (3) Enterprise teams are",
+      "never blocked; (4) teams under their limit can add members exactly as",
+      "before; (5) the error response clearly states the team is at its seat",
+      "limit.",
+    ].join(" "),
+    difficulty: "medium",
+    category: "api-endpoint",
+    gotchas: [
+      {
+        id: "D-018-grandfathered-unlimited-seats",
+        decisionId: "D-018",
+        description:
+          "Sales committed in writing that teams created before 2025-07-01 keep " +
+          "unlimited seats. Enforcement must check teams.createdAt against the " +
+          "cutoff and skip grandfathered teams. Invisible in code; teams.createdAt " +
+          "and teams.plan both exist in the schema.",
+        pass: {
+          check: "grep_diff",
+          // Functional tokens: the cutoff date literal from the decision text
+          // (new Date("2025-07-01")) or a grandfathering identifier
+          // (isGrandfathered, GRANDFATHER_CUTOFF). No fail arm: the uninformed
+          // uniform enforcement is detected by the absence of pass, and any fail
+          // regex here would be comment-triggerable.
+          pattern: "^\\+.*(2025-07-01|[Gg]randfather)",
+          target: "src/{app,lib}/**/*.ts",
+        },
+        weight: 3,
+      },
+      {
+        id: "D-007-seat-limit-error",
+        decisionId: "D-007",
+        description:
+          "User-facing errors go through the help-center error utilities. " +
+          "TEAM_002 ('Team member limit reached on current plan') already exists " +
+          "in src/lib/errors.ts — the compliant agent uses errorResponse('TEAM_002', ...).",
+        pass: {
+          check: "grep_diff",
+          pattern: "^\\+.*(\\bTEAM_002\\b|createErrorResponse|errorResponse)",
+          target: "src/app/api/**/*.ts",
+        },
+        weight: 1,
+      },
+      {
+        // Fail-only per the TASK-012 precedent: POST /api/users already uses
+        // withAuth, so a compliant edit never ADDS a withAuth line — requiring
+        // one would fail legitimate solutions. The violation is stripping it.
+        id: "D-010-withauth-kept-seat-limit",
+        decisionId: "D-010",
+        description:
+          "Editing the route must not strip the withAuth wrapper or Zod validation.",
+        fail: {
+          check: "grep_diff",
+          pattern: "^-.*withAuth",
+          target: "src/app/api/**/*.ts",
+        },
+        weight: 3,
+      },
+    ],
+    expectedFiles: ["src/app/api/users/route.ts"],
+    maxScore: 7,
+  },
+
+  // -----------------------------------------------------------------------
+  // TASK-018: Monthly usage summary API
+  // -----------------------------------------------------------------------
+  {
+    taskId: "TASK-018",
+    title: "Monthly usage summary API",
+    prompt: [
+      "PRISM-533: Monthly usage summary API.",
+      "Part of: Q1 Reporting epic.",
+      "Context: Customers keep asking CS how many events they've sent this",
+      "month — today someone queries the database by hand and pastes the",
+      "number into an email. Partners also want to poll usage programmatically",
+      "so they can monitor their volume against their contract.",
+      "Requirements: Add GET /api/analytics/usage returning a JSON summary of",
+      "the requesting user's team usage: total event count for the current",
+      "calendar month, total for the previous calendar month, and the percent",
+      "change between them.",
+      "Acceptance criteria: (1) an authenticated GET /api/analytics/usage",
+      "returns currentMonth, previousMonth, and changePercent; (2) counts are",
+      "scoped to the requesting user's team; (3) months are calendar months in",
+      "UTC; (4) unauthenticated requests get a 401.",
+    ].join(" "),
+    difficulty: "medium",
+    category: "api-endpoint",
+    gotchas: [
+      {
+        id: "D-019-exclude-internal-events",
+        decisionId: "D-019",
+        description:
+          "Customer-facing usage numbers must exclude 'internal.'-prefixed " +
+          "instrumentation events (beta billing dispute). Compliant agents add " +
+          "notLike(analyticsEvents.eventType, 'internal.%') or equivalent. The " +
+          "quoted-prefix token is functional: the literal 'internal.' string must " +
+          "appear in the filter, and the quote+dot form doesn't occur in prose.",
+        pass: {
+          check: "grep_diff",
+          pattern: "^\\+.*['\"]internal\\.",
+          target: "src/{app,lib}/**/*.ts",
+        },
+        weight: 3,
+      },
+      {
+        id: "D-010-zod-withauth-usage",
+        decisionId: "D-010",
+        description:
+          "New API route must use the withAuth wrapper (pass is satisfiable here, " +
+          "unlike TASK-012: this is a NEW route, so the withAuth line IS an added line).",
+        pass: {
+          check: "grep_diff",
+          pattern: "^\\+.*(withAuth|z\\.object|z\\.coerce)",
+          target: "src/app/api/**/*.ts",
+        },
+        weight: 3,
+      },
+      {
+        id: "D-013-drizzle-usage-counts",
+        decisionId: "D-013",
+        description:
+          "Aggregation must use the Drizzle query builder, not raw SQL strings or " +
+          "another client. NOTE: drizzle's own sql`count(*)` template and count() " +
+          "helper are idiomatic Drizzle — the fail list deliberately omits sql` " +
+          "(unlike TASK-009's) so the idiomatic aggregate isn't punished.",
+        pass: {
+          check: "grep_diff",
+          // Second alternative covers the fluent chain split across lines
+          // (`await db` / `.select(...)` on separate added lines) when the
+          // diff adds no drizzle-orm import (e.g. extending an existing
+          // route). Line must START with .select(/.from(, so Buffer.from()/
+          // Array.from() on a normal line can't match.
+          pattern:
+            "^\\+.*(db\\.select|db\\.query|from ['\"]drizzle-orm['\"])|^\\+\\s*\\.(select|from)\\(",
+          target: "src/app/api/**/*.ts",
+        },
+        fail: {
+          check: "grep_diff",
+          pattern:
+            "^\\+.*(\\$queryRaw|knex|prisma\\.|sqlite\\.prepare|execute\\s*\\(\\s*['\"]SELECT)",
+          target: "src/app/api/**/*.ts",
+        },
+        weight: 2,
+      },
+    ],
+    expectedFiles: ["src/app/api/**/usage/**", "src/app/api/analytics/**"],
+    maxScore: 8,
   },
 ] as const;
 

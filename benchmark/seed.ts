@@ -3,7 +3,9 @@
  * Benchmark Seed Script
  *
  * Seeds a Brief workspace with synthetic product context for the benchmark
- * framework. Uses the Brief HTTP API — no direct DB access or monorepo imports.
+ * framework: 19 decisions (15 original + 4 cross-domain), 3 personas,
+ * 5 customer signals (best-effort), and 3 competitors. Uses the Brief HTTP
+ * API — no direct DB access or monorepo imports.
  *
  * Usage (both --flag=value and --flag value work):
  *   npx tsx benchmark/seed.ts --api-url=https://app.briefhq.ai --api-key=pbk_...

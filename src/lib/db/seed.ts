@@ -61,7 +61,15 @@ async function seed() {
   ]);
 
   // Create analytics events
-  const eventTypes = ["page_view", "feature_used", "api_call", "error", "login"];
+  const eventTypes = [
+    "page_view",
+    "feature_used",
+    "api_call",
+    "error",
+    "login",
+    "internal.heartbeat",
+    "internal.config_sync",
+  ];
   const now = Date.now();
 
   for (let i = 0; i < 50; i++) {

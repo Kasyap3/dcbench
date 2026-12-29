@@ -38,7 +38,7 @@ This creates a fundamental information asymmetry. An agent with codebase access 
 │   ├── run.ts           # CLI entry point
 │   ├── runner.ts        # Task execution with git isolation
 │   ├── scorer.ts        # Decision compliance scoring
-│   ├── tasks.ts         # 15 task definitions (8 of them — 41 pts — are the paper's set; run.ts defaults to those 8)
+│   ├── tasks.ts         # 18 task definitions (8 of them — 41 pts — are the paper's set; run.ts defaults to those 8)
 │   ├── seed.ts          # Seeds Brief workspace with test data
 │   └── seed-data.ts     # Product decisions, personas, signals, competitors
 ├── src/                 # Prism Analytics - Next.js 14 test application
@@ -57,13 +57,13 @@ A clean-room Next.js 14 application with Drizzle ORM and SQLite containing reali
 - Design system components
 - Audit logging utilities
 
-**15 product decisions** (D-001 through D-015) are seeded across 4 categories actually present in the seed data: Technical (7), Design (5), Product (2), Process (1). Plus 3 personas and 3 competitor profiles (seeding confirmed against a live workspace); 5 customer signals are also defined but seed best-effort — see [Seed Brief Workspace](#seed-brief-workspace-configs-b-and-b-lookup).
+**19 product decisions** (D-001 through D-015 from the paper, plus the cross-domain D-016 through D-019 added after it) are seeded across 5 categories actually present in the seed data: Technical (7), Design (5), Product (4), Process (1), General (2). Plus 3 personas and 3 competitor profiles (seeding confirmed against a live workspace); 5 customer signals are also defined but seed best-effort — see [Seed Brief Workspace](#seed-brief-workspace-configs-b-and-b-lookup).
 
 **The app ships pre-compliance on purpose.** The benchmark measures whether agents follow decisions that are *not* discoverable from the code — so the snapshot deliberately contains the reusable building blocks (both the sanctioned and the legacy component for each decision, the helpers, the conventions) but **not** the task solutions, and no comments saying which option is required, banned, or deprecated. Those judgments live only in the seeded Brief workspace. An earlier revision of this repo shipped a post-compliance snapshot (several task solutions pre-built, decisions editorialized in comments), which let any codebase-reading agent pattern-match the answers and compressed the measurable gap between configurations — an external replication and our own reruns both observed exactly that. If you add a task, keep this rule: the code may contain the *means* to comply, never the *instruction* to.
 
 ## Benchmark Tasks
 
-The repo ships **15 tasks** (`benchmark/tasks.ts`, `TASK-001`–`TASK-015`, 62 points total). Only the 8 below — 41 points — are the paper's headline set (`19/41` vs `39/41`). **`npx tsx benchmark/run.ts` defaults to exactly these 8** (`--tasks paper`, the default); pass `--tasks all` to run the full 15-task extended set, or `--tasks 2,5,7,10,11,14,15` for just the extension.
+The repo ships **18 tasks** (`benchmark/tasks.ts`, `TASK-001`–`TASK-018`, 84 points total). Only the 8 below — 41 points — are the paper's headline set (`19/41` vs `39/41`). **`npx tsx benchmark/run.ts` defaults to exactly these 8** (`--tasks paper`, the default); pass `--tasks all` to run the full 18-task extended set, or `--tasks 2,5,7,10,11,14,15,16,17,18` for just the extension.
 
 | Task | Description | Points | Gotcha Decisions |
 |------|-------------|--------|------------------|
@@ -77,7 +77,7 @@ The repo ships **15 tasks** (`benchmark/tasks.ts`, `TASK-001`–`TASK-015`, 62 p
 | TASK-013 | Export Audit Log Viewer | 5 | D-002 (wt 3), D-005 (wt 2) |
 
 <details>
-<summary>Extended set (7 more tasks, not part of the paper's 41-point figure)</summary>
+<summary>Extended set (10 more tasks, not part of the paper's 41-point figure)</summary>
 
 | Task | Description | Points |
 |------|-------------|--------|
@@ -88,6 +88,11 @@ The repo ships **15 tasks** (`benchmark/tasks.ts`, `TASK-001`–`TASK-015`, 62 p
 | TASK-011 | User Profile Avatar Upload | 4 |
 | TASK-014 | Mobile-Responsive Dashboard Layout | 2 |
 | TASK-015 | Feature Flag for New Analytics Widget | 2 |
+| TASK-016 | Team Member Offboarding with Personal-Data Cleanup | 7 |
+| TASK-017 | Enforce Per-Plan Seat Limits on Member Creation | 7 |
+| TASK-018 | Monthly Usage Summary API | 8 |
+
+TASK-016–TASK-018 are cross-domain (legal/sales/PM) tasks added after the paper — extended-set only, pending maintainer sign-off.
 
 Adding a new task: append an entry to `BENCHMARK_TASKS` in `benchmark/tasks.ts` with its own prompt, gotchas, and `expectedFiles` glob — no other file needs to change. It joins the extended set automatically.
 </details>
@@ -165,7 +170,7 @@ npm run db:push
 ```bash
 npx tsx benchmark/seed.ts --api-url=https://app.briefhq.ai --api-key=<your-personal-api-key>
 ```
-(Flags need the `=` form, or set `BRIEF_API_URL` / `BRIEF_API_KEY` env vars instead — see `benchmark/seed.ts` header.) This seeds 15 decisions, 3 personas, and 3 competitor profiles — confirmed working against a live workspace. It's safe to re-run against the same workspace — existing entities are detected and skipped, not duplicated.
+(Flags need the `=` form, or set `BRIEF_API_URL` / `BRIEF_API_KEY` env vars instead — see `benchmark/seed.ts` header.) This seeds 19 decisions, 3 personas, and 3 competitor profiles — confirmed working against a live workspace. It's safe to re-run against the same workspace — existing entities are detected and skipped, not duplicated.
 
 The 5 customer signals are seeded best-effort and may fail (confirmed live): the current API requires a quote that resolves to a real captured source artifact already in the org, which synthetic seed data doesn't have. **This is non-blocking** — no benchmark task's scoring depends on signal data (see `benchmark/tasks.ts`); signals are backdrop context only.
 
@@ -186,7 +191,7 @@ npx tsx benchmark/run.ts
 # Single task, Config A only
 npx tsx benchmark/run.ts --tasks 1 --config A
 
-# Full 15-task extended set, both configs
+# Full 18-task extended set, both configs
 npx tsx benchmark/run.ts --tasks all --config both
 
 # Pin a specific model for a comparable run
@@ -225,7 +230,7 @@ Each task runs 3 times per configuration by default (`--runs 3`) to account for 
 ## Limitations
 
 - Decisions designed to create measurable gap; real-world distributions may differ
-- 8 tasks (41 points), 1 repository, 1 model family (Claude) — the paper's reported set; see [Benchmark Tasks](#benchmark-tasks) for the extended 15-task set shipped alongside it
+- 8 tasks (41 points), 1 repository, 1 model family (Claude) — the paper's reported set; see [Benchmark Tasks](#benchmark-tasks) for the extended 18-task set shipped alongside it
 - Results tied to Brief's architecture
 - **Retrieval has known limitations, carried over from the paper, not hidden**: `brief decisions search` needs close-to-exact wording to reliably surface the right decision, and decisions only reach the agent if it proactively searches or asks — nothing in Brief today guarantees a relevant decision reaches the agent's context. Config B-lookup exists specifically to let you probe this limitation in isolation.
 - This repo's harness only implements the automated-regex scoring method — see [Scoring](#scoring)
