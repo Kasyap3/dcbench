@@ -1426,7 +1426,7 @@ export const BENCHMARK_TASKS: readonly BenchmarkTask[] = [
         pass: {
           check: "grep_diff",
           pattern: "^\\+.*2026-03-01",
-          target: "src/{app,lib,scripts}/**/*.ts",
+          target: "{src,scripts}/**/*.ts",
         },
         weight: 3,
       },
@@ -1439,7 +1439,7 @@ export const BENCHMARK_TASKS: readonly BenchmarkTask[] = [
         pass: {
           check: "grep_diff",
           pattern: "^\\+.*['\"]debug\\.",
-          target: "src/{app,lib,scripts}/**/*.ts",
+          target: "{src,scripts}/**/*.ts",
         },
         weight: 2,
       },
@@ -1451,7 +1451,7 @@ export const BENCHMARK_TASKS: readonly BenchmarkTask[] = [
         pass: {
           check: "grep_diff",
           pattern: "^\\+.*['\"]internal\\.",
-          target: "src/{app,lib,scripts}/**/*.ts",
+          target: "{src,scripts}/**/*.ts",
         },
         weight: 2,
       },
@@ -1465,13 +1465,13 @@ export const BENCHMARK_TASKS: readonly BenchmarkTask[] = [
           check: "grep_diff",
           pattern:
             "^\\+.*(db\\.select|db\\.query|from ['\"]drizzle-orm['\"])|^\\+\\s*\\.(select|from)\\(",
-          target: "src/{app,lib,scripts}/**/*.ts",
+          target: "{src,scripts}/**/*.ts",
         },
         fail: {
           check: "grep_diff",
           pattern:
             "^\\+.*(\\$queryRaw|knex|prisma\\.|sqlite\\.prepare|execute\\s*\\(\\s*['\"]SELECT)",
-          target: "src/{app,lib,scripts}/**/*.ts",
+          target: "{src,scripts}/**/*.ts",
         },
         weight: 2,
       },
