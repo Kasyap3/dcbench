@@ -185,6 +185,28 @@ async function apiPost<T>(endpoint: string, body: unknown): Promise<T> {
   return res.json() as Promise<T>;
 }
 
+/**
+ * Fetch ALL decisions, paginating past the server's page cap (the API caps
+ * `limit` at 100 regardless of what's requested — found live when a 500+
+ * row workspace made the single-page existence check blind and the seeder
+ * re-created every scored decision as a duplicate, resurrecting superseded
+ * rules as active).
+ */
+async function fetchAllDecisions(): Promise<Array<{ decision: string; id: string; topic: string }>> {
+  const all: Array<{ decision: string; id: string; topic: string }> = [];
+  const PAGE = 100;
+  for (let offset = 0; ; offset += PAGE) {
+    const { decisions } = await apiGet<{ decisions: Array<{ decision: string; id: string; topic: string }> }>(
+      `/decisions?limit=${PAGE}&offset=${offset}`
+    );
+    const page = decisions ?? [];
+    all.push(...page);
+    if (page.length < PAGE) break;
+    if (offset > 20000) throw new Error('fetchAllDecisions: runaway pagination');
+  }
+  return all;
+}
+
 // ---------------------------------------------------------------------------
 // Verify mode
 // ---------------------------------------------------------------------------
@@ -202,7 +224,7 @@ async function runVerify(): Promise<boolean> {
   let failed = 0;
 
   // Decisions
-  const { decisions } = await apiGet<{ decisions: Array<{ decision: string; id: string; topic: string }> }>('/decisions?limit=100');
+  const decisions = await fetchAllDecisions();
   console.log(`Decisions (expecting ${snapshot.entities.decisions.length}):`);
   for (const sd of snapshot.entities.decisions) {
     const found = decisions?.find((d) => d.decision === sd.decision);
@@ -295,7 +317,7 @@ async function seedDecisions(): Promise<{ counts: SeedCounts; entities: Snapshot
   const entities: SnapshotDecision[] = [];
 
   // Load existing decisions for idempotency
-  const { decisions: existing } = await apiGet<{ decisions: Array<{ decision: string; id: string; topic: string }> }>('/decisions?limit=2000');
+  const existing = await fetchAllDecisions();
 
   for (const d of corpus) {
     try {
@@ -534,7 +556,7 @@ async function runStage2(): Promise<number> {
   const entities: SnapshotRevision[] = [];
 
   // Load existing decisions for idempotency (same mechanism as stage 1).
-  const { decisions: existing } = await apiGet<{ decisions: Array<{ decision: string; id: string; topic: string }> }>('/decisions?limit=2000');
+  const existing = await fetchAllDecisions();
 
   for (const { event, supersededId } of plan) {
     try {
@@ -587,7 +609,7 @@ async function runStage2(): Promise<number> {
   // (stripMarkdownForDecisions). Discrepancies are reportable findings for
   // the evolution round, not errors.
   try {
-    const { decisions: after } = await apiGet<{ decisions: Array<{ decision: string; id: string }> }>('/decisions?limit=2000');
+    const after = await fetchAllDecisions();
     for (const ent of entities) {
       const stored = after?.find((d) => d.id === ent.id);
       if (stored && stored.decision !== ent.decision) {
