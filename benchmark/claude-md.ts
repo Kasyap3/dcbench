@@ -99,6 +99,13 @@ ${filesInScope}
 
 ${constraints}
 
+## Before You Finish
+
+Go back through every item in "Acceptance Criteria" and every item in "Constraints"
+above and verify your change actually satisfies it — not just the parts you touched
+first. A frontend-only change that skips a backend/compliance requirement listed
+above is incomplete, even if it compiles and the UI works.
+
 ## Mid-Build Consultations
 
 The spec above is a starting point, not the full picture. While building:
