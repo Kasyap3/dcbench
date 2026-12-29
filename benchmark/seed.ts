@@ -5,17 +5,19 @@
  * Seeds a Brief workspace with synthetic product context for the benchmark
  * framework. Uses the Brief HTTP API — no direct DB access or monorepo imports.
  *
- * Usage:
- *   npx tsx benchmark/seed.ts --api-url https://app.briefhq.com --api-key sk_...
+ * Usage (both --flag=value and --flag value work):
+ *   npx tsx benchmark/seed.ts --api-url=https://app.briefhq.ai --api-key=pbk_...
  *   npx tsx benchmark/seed.ts --api-url <url> --api-key <key> --verify
  *   npx tsx benchmark/seed.ts --api-url <url> --api-key <key> --dry-run
  *
  * Environment variables (alternative to CLI flags):
- *   BRIEF_API_URL — Base URL of the Brief instance
- *   BRIEF_API_KEY — API key for authentication
+ *   BRIEF_API_URL — Base URL of the Brief instance (e.g. https://app.briefhq.ai)
+ *   BRIEF_API_KEY — Personal API key (starts with pbk_) — generate one from the
+ *                   Brief web app's Settings > Brief Apps page. `brief login`
+ *                   authenticates the CLI itself but does not produce this key.
  *
  * Idempotent: safe to run multiple times. Decisions use built-in dedup,
- * signals upsert by theme, personas and competitors check before creating.
+ * signals/personas/competitors check-then-create before creating.
  */
 
 import * as fs from 'fs';
@@ -37,8 +39,18 @@ import {
 // ---------------------------------------------------------------------------
 
 function getArg(name: string): string | undefined {
-  const arg = process.argv.find((a) => a.startsWith(`--${name}=`));
-  return arg?.split('=').slice(1).join('=');
+  const flag = `--${name}`;
+  // --flag=value
+  const eqArg = process.argv.find((a) => a.startsWith(`${flag}=`));
+  if (eqArg) return eqArg.split('=').slice(1).join('=');
+
+  // --flag value
+  const idx = process.argv.indexOf(flag);
+  if (idx >= 0 && idx + 1 < process.argv.length && !process.argv[idx + 1].startsWith('--')) {
+    return process.argv[idx + 1];
+  }
+
+  return undefined;
 }
 
 const API_URL = getArg('api-url') || process.env.BRIEF_API_URL;
@@ -321,7 +333,8 @@ async function seedSignals(): Promise<{ counts: SeedCounts; entities: SnapshotSi
         continue;
       }
 
-      // The signals API upserts by theme — safe to call multiple times
+      // Not a server-side upsert — this script checks existing signals by theme
+      // above and only POSTs when no match is found, same as personas/competitors.
       const result = await apiPost<{ signal_id: string }>(
         '/research-signals',
         s

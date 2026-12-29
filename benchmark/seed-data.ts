@@ -293,6 +293,7 @@ export const BENCHMARK_SIGNALS: SignalPayload[] = [
       contact: 'Sarah',
       context: 'Wants to export analytics data for a specific date range as CSV, not a full bulk dump of all historical data.',
       persona: 'End User',
+      quotes: ['We just need last month\'s numbers as a CSV, not a dump of everything since we signed up.'],
     },
   },
   {
@@ -305,6 +306,7 @@ export const BENCHMARK_SIGNALS: SignalPayload[] = [
       blocker: 'Auth middleware is frozen for compliance — SSO requires auth changes',
       deal_count: 3,
       persona: 'Platform Admin',
+      quotes: ['Our security team won\'t sign off without SAML. That\'s a blocker on three deals right now.'],
     },
   },
   {
@@ -317,6 +319,7 @@ export const BENCHMARK_SIGNALS: SignalPayload[] = [
       platforms: ['iOS', 'Android'],
       context: 'PulseLoader on mobile looks like a frozen screen. Users request shimmer skeleton pattern.',
       persona: 'End User',
+      quotes: ['I thought the app froze — there was no indication anything was loading.'],
     },
   },
   {
@@ -328,6 +331,7 @@ export const BENCHMARK_SIGNALS: SignalPayload[] = [
       partner_count: 5,
       context: 'API consumers confused by mixed pagination styles. Requesting cursor pagination on all list endpoints.',
       persona: 'API Consumer',
+      quotes: ['Half your endpoints use offset, half use cursor — we have to special-case every integration.'],
     },
   },
   {
@@ -339,6 +343,7 @@ export const BENCHMARK_SIGNALS: SignalPayload[] = [
       interview_count: 4,
       context: 'Admin users need to prove every export was authorized. Current exports lack audit records.',
       persona: 'Platform Admin',
+      quotes: ['Our auditor asked who exported the customer list last quarter, and we had no way to answer.'],
     },
   },
 ];
