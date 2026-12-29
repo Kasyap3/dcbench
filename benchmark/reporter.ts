@@ -168,6 +168,7 @@ const REPORT_CONFIG_ORDER = [
   "textfile",
   "textfile-append",
   "textfile-edited",
+  "textfile-exhaust",
 ] as const;
 
 /** All ConfigSummary entries that actually ran, in a stable display order. */

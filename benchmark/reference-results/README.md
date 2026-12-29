@@ -45,3 +45,18 @@ B won TASK-005 (4/4 vs 1/4), TASK-008 (4/4 vs 1/4), TASK-009 (7/7 vs 5/7); A won
 | Cost/task | $3.73–4.90 | $3.78–6.51 | $3.66–8.06 |
 
 Findings at ~500: (1) the cost crossover is measured — Brief is cheaper than both file styles on 2 of 3 comparable tasks, and the file's per-task cost grows with corpus size by construction; (2) first file capability degradation — the curated file lost a compliance rule in its own haystack (1/4) where Brief scored 4/4; (3) Brief's only zero is a deterministic product bug: spec generation parks on planning questions for the same task in every round attempted (3 session IDs recorded) — the single blocker between Brief and a clean sweep at this scale, and a precise engineering ticket rather than a benchmark finding.
+
+## Round 5 — the realistic DIY dump ("textfile-exhaust", ~506-decision corpus, same 4 tasks)
+
+The clean decisions.md every earlier file config used is itself a product of curation labor. This config dumps what a no-Brief team actually has: 50 chronological documents (~95K tokens) of meeting transcripts, Slack, email, tickets, PR reviews, docs and CRM notes — 13 document kinds mapping 1:1 to integrations Brief captures from — with the identical decision information embedded where such decisions really occur.
+
+| | Brief | file-curated (free-labor ceiling) | file-exhaust (DIY reality) |
+|---|---|---|---|
+| TASK-005 | 4/4 — $4.61 | 4/4 — $3.66 | 4/4 — $6.59 |
+| TASK-008 | **4/4 — $4.90** | 1/4 — $8.06 | **1/4 — $8.33** |
+| TASK-017 | 0/7 (spec-parking bug) | 7/7 — $4.17 | 7/7 — $7.43 |
+| TASK-019 | 8/8 — **$3.73** | 8/8 — $6.37 | 8/8 — $9.06 |
+| **Score** | 16/16 delivered (100%) | 20/23 (87.0%) | 20/23 (87.0%) |
+| **Avg cost/task** | **$4.41** | $5.57 | **$7.85** |
+
+Findings: (1) the realistic DIY dump costs **~1.8× Brief per task** (and grows with every new meeting/thread, by construction — it hauls the whole archive on every agent turn); (2) it **dropped the same compliance rule** the curated file dropped (audit-log, 1/4) where Brief scored 4/4; (3) it did resolve the supersession and the sales commitment at this scale — context-stuffing still works on substance at ~95K tokens, it just costs double and already leaks compliance rules; (4) Brief's sole miss remains the deterministic spec-parking bug (fourth reproduction, same task class). As everywhere in these reference results: one run per cell; the pattern, not single-point gaps, is the finding.
