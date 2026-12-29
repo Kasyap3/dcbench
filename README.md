@@ -235,6 +235,10 @@ npx tsx benchmark/run.ts --config B-lookup
 npx tsx benchmark/run.ts --dry-run
 ```
 
+## Reference Results
+
+`benchmark/reference-results/` contains the maintainers' own runs on this repaired harness — five rounds across corpus sizes (15 → 139 → ~506 decisions), configs (A, B, and three text-file styles including a realistic organizational-exhaust dump), and decision evolution — **including the rounds Brief lost**, with raw and criteria-corrected numbers, per-task costs, and every caveat stated. Compare your runs against those before assuming either a bug or a result.
+
 ## Per-Decision Results
 
 The table shape below (per-decision pass rate) is reproducible by running this repo (`benchmark/reporter.ts` generates it from any run). The specific percentages shown are from the paper's run with live Claude Code sessions — expect run-to-run variance, especially before you pin a model (see [Configurations](#configurations)).
