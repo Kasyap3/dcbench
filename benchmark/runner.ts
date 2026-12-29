@@ -265,7 +265,10 @@ function extractAgentCost(stdout: string): {
   outputTokens?: number;
 } {
   try {
-    const start = stdout.lastIndexOf('{"');
+    // First '{' — the agent's --output-format json stdout IS one JSON object;
+    // lastIndexOf('{"') landed on a NESTED object and broke parsing (found live:
+    // every costUsd came back undefined while the raw logs clearly had costs).
+    const start = stdout.indexOf("{");
     if (start < 0) return {};
     const parsed = JSON.parse(stdout.slice(start)) as {
       total_cost_usd?: number;
@@ -359,7 +362,7 @@ function checkExpectedFiles(
 // ---------------------------------------------------------------------------
 
 function assembleCorpus(
-  options: Pick<RunOptions, "includeDistractors" | "includeXl">,
+  options: Pick<RunOptions, "includeDistractors" | "includeXl" | "includeXxl">,
 ): DecisionPayload[] {
   const corpus: DecisionPayload[] = [...BENCHMARK_DECISIONS];
   if (options.includeDistractors) {
@@ -368,13 +371,17 @@ function assembleCorpus(
   if (options.includeXl) {
     corpus.push(...(require("./seed-data-distractors-xl") as { DISTRACTOR_DECISIONS_XL: DecisionPayload[] }).DISTRACTOR_DECISIONS_XL);
   }
+  if (options.includeXxl) {
+    corpus.push(...(require("./seed-data-distractors-xxl-a") as { DISTRACTOR_DECISIONS_XXL_A: DecisionPayload[] }).DISTRACTOR_DECISIONS_XXL_A);
+    corpus.push(...(require("./seed-data-distractors-xxl-b") as { DISTRACTOR_DECISIONS_XXL_B: DecisionPayload[] }).DISTRACTOR_DECISIONS_XXL_B);
+  }
   return corpus;
 }
 
 /** Curated current-state entries + the (unrevised) distractor corpus for parity. */
 function withDistractorTail(
   curated: readonly CuratedDecision[],
-  options: Pick<RunOptions, "includeDistractors" | "includeXl">,
+  options: Pick<RunOptions, "includeDistractors" | "includeXl" | "includeXxl">,
 ): CuratedDecision[] {
   const base = assembleCorpus(options);
   const extras = base
@@ -388,7 +395,7 @@ async function runTask(
   config: BenchmarkConfig,
   runIndex: number,
   worktree: Worktree,
-  options: Pick<RunOptions, "timeout" | "verbose" | "model" | "briefApiUrl" | "briefApiKey" | "includeDistractors" | "includeXl">,
+  options: Pick<RunOptions, "timeout" | "verbose" | "model" | "briefApiUrl" | "briefApiKey" | "includeDistractors" | "includeXl" | "includeXxl">,
 ): Promise<TaskRunResult> {
   const startTime = Date.now();
   const worktreePath = worktree.path;
