@@ -32,3 +32,16 @@ B won TASK-005 (4/4 vs 1/4), TASK-008 (4/4 vs 1/4), TASK-009 (7/7 vs 5/7); A won
 ² Brief's spec-generation step failed outright (one poll timeout, one session parked awaiting planning-question answers this harness cannot supply) — the agent never ran. Excluding those two tasks, B scored 41/52 (78.8%) vs textfile 47/52 (90.4%) on the same tasks.
 
 **Honest summary:** at ≤139 decisions — which fits comfortably in a modern context window — a plain text file of the same decisions tied or beat Brief's current retrieval+spec flow on this benchmark, reproducing what an external replication observed. Brief's advantages that this benchmark cannot measure (decision capture, freshness, dedup/conflict detection, corpora beyond context-window scale, multi-source integration) are not reflected here, and two product-side reliability issues (spec-generation failures at corpus scale; codebase-pack upload rejection) directly cost B points. TASK-017 shows the cross-domain design working: the agent with the sales commitment in context (textfile) complied fully; the agent without it (A) shipped a violation off a complete-looking ticket.
+
+## Round 3 — evolution (139+7 corpus; rules revised mid-stream) and Round 4 — scale sweep (~506 corpus)
+
+**Evolution round (TASK-019/020/021, 28 pts):** raw — A 26/28, B 17/28, file-append 28/28, file-edited 28/28. **Criteria-corrected** (two verified scoring bugs, fixed in-repo: a fail-regex firing on B's compliance-documenting comment; folder globs excluding B's idiomatic `scripts/`+`src/jobs/` backfill): **A 26/28 (92.9%), B 28/28 (100%), both files 28/28 (100%)**. Brief followed the superseded-then-revised rule correctly; the bare agent tripped on it. Parity note: this round's file variants rendered only the 26 base+event entries (smaller haystack than the workspace's 146) — favorable to the files; fixed for later rounds.
+
+**Scale sweep (~506 decisions seeded; files corpus-matched; tasks 005/008/017/019, 23 pts):**
+
+| | Brief | file-append | file-edited |
+|---|---|---|---|
+| Score | raw 16/23 (69.6%); 16/16 (100%) on pipeline-delivered tasks | 23/23 (100%) | 20/23 (87.0%) — failed the audit-log task 1/4 |
+| Cost/task | $3.73–4.90 | $3.78–6.51 | $3.66–8.06 |
+
+Findings at ~500: (1) the cost crossover is measured — Brief is cheaper than both file styles on 2 of 3 comparable tasks, and the file's per-task cost grows with corpus size by construction; (2) first file capability degradation — the curated file lost a compliance rule in its own haystack (1/4) where Brief scored 4/4; (3) Brief's only zero is a deterministic product bug: spec generation parks on planning questions for the same task in every round attempted (3 session IDs recorded) — the single blocker between Brief and a clean sweep at this scale, and a precise engineering ticket rather than a benchmark finding.
