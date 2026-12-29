@@ -145,6 +145,19 @@ export async function requestBriefSpec(
  * Schema per web/public/api/v1/openapi.yaml: task_id (uuid), status
  * (success|failure|partial — NOT the session-status strings "complete"/
  * "parked"/"aborted"), file_list (string[]), files_changed (integer count).
+ *
+ * KNOWN LIMITATION (confirmed live, not just read from docs): a session
+ * submitted via plain submit->poll->confirm (as this harness does) parks
+ * immediately once its spec is confirmed — there's no build phase to wait
+ * out. report-completion then 400s with "Cannot transition from terminal
+ * status 'parked' to 'complete'": you can't close a loop that already
+ * closed itself. The real daemon flow (GET /api/v1/daemon/connect, an SSE
+ * channel) claims the task BEFORE it parks, which this harness doesn't
+ * implement — that's a materially bigger integration (a persistent
+ * connection, claiming tasks pushed to it) than "call three REST
+ * endpoints," and out of scope for this fix. This call is expected to
+ * usually no-op for that reason; it is not reporting anything Brief acts
+ * on today, and nothing in the benchmark's scoring depends on it.
  */
 export async function reportCompletion(
   apiUrl: string,

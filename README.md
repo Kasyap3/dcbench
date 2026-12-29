@@ -119,11 +119,13 @@ This is the full flow the paper measures, and it's more than one shell command:
 1. The harness asks Brief for an approved build spec first — the same `/api/v1/agent/submit` → `/api/v1/agent/confirm-spec` flow that `brief build --confirm <prompt>` drives (Brief generates and confirms the spec; it does not execute the code change itself — that's the external build step, same as `brief-hq/test-dark-factory`'s role as an external orchestrator).
 2. The harness hands that approved spec (intent, acceptance criteria, scope, constraints) to `claude -p` as its build brief.
 3. The agent builds against the spec, and can still call `brief ask` / `brief decisions search` mid-build for anything the spec doesn't cover — the paper's "mid-build consultations."
-4. The harness scores the resulting diff, same as Config A, and (best-effort) reports completion back to Brief.
+4. The harness scores the resulting diff, same as Config A.
 
 Requires `BRIEF_API_URL` / `BRIEF_API_KEY` in addition to the Brief CLI (see [Prerequisites](#prerequisites)).
 
-> **This mode needs its own live smoke test before you trust its numbers.** It's implemented against Brief's documented API contract and typechecks, but hasn't yet been run end-to-end against a live workspace as of this PR — see the PR description for what's been verified vs. what's still pending.
+> **Verified live** against a sandboxed test workspace (not production): spec generation returns a real, decision-grounded spec, and the agent builds against it. One real run scored 1/6 on TASK-001 — it respected the button-variant decision but didn't implement the audit-log or DateRangePicker requirements despite both being explicit, non-negotiable constraints in the spec it was given; it only touched the export button's frontend component, not the backend export route the compliance requirement lives in. That's one real data point, not a validated distribution — treat any single run as noisy until you've run `--runs 3`+.
+>
+> The harness does not implement Brief's full daemon protocol (a persistent SSE connection that claims a task before it parks) — only the simpler submit → poll → confirm path. One consequence: the session parks as soon as its spec is confirmed, before the agent even starts, so there's no meaningful "build finished" signal to report back to Brief — don't expect a report-completion call to do anything useful today.
 
 ### Config B-lookup: retrieval only (NOT the paper's result)
 ```bash
