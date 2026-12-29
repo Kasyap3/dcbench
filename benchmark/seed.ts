@@ -11,6 +11,20 @@
  *   npx tsx benchmark/seed.ts --api-url=https://app.briefhq.ai --api-key=pbk_...
  *   npx tsx benchmark/seed.ts --api-url <url> --api-key <key> --verify
  *   npx tsx benchmark/seed.ts --api-url <url> --api-key <key> --dry-run
+ *   npx tsx benchmark/seed.ts --api-url <url> --api-key <key> --stage 2
+ *   npx tsx benchmark/seed.ts --stage 2 --dry-run   # plan only, no network
+ *
+ * Stages:
+ *   --stage 1 (default) — the original corpus above; behavior unchanged.
+ *   --stage 2           — the evolution round's revision event stream
+ *                         (seed-data-revisions.ts): replays the 7 messy
+ *                         decision events through the REAL capture path
+ *                         (POST /api/v1/decisions/record), resolving each
+ *                         event's `supersedes` target to the workspace's
+ *                         real decision id via seed-snapshot.json. Requires
+ *                         a stage-1 snapshot; idempotent (same text-match
+ *                         mechanism as stage 1); upgrades the snapshot to
+ *                         version 2 with entities.revisions[].
  *
  * Environment variables (alternative to CLI flags):
  *   BRIEF_API_URL — Base URL of the Brief instance (e.g. https://app.briefhq.ai)
@@ -35,6 +49,7 @@ import {
   type SignalPayload,
   type CompetitorPayload,
 } from './seed-data';
+import { REVISION_EVENTS, type RevisionEvent } from './seed-data-revisions';
 
 // ---------------------------------------------------------------------------
 // CLI args + env vars
@@ -63,6 +78,12 @@ const DRY_RUN = process.argv.includes('--dry-run');
 // (seed-data-distractors.ts) for retrieval-at-scale runs. Keep run.ts's
 // textfile --distractors flag in lockstep with whether you seeded these.
 const WITH_DISTRACTORS = process.argv.includes('--distractors');
+// --stage 1|2: which seeding stage to run (see header). Default 1.
+const STAGE = getArg('stage') || '1';
+if (STAGE !== '1' && STAGE !== '2') {
+  console.error(`Invalid --stage: ${STAGE}. Must be 1 or 2.`);
+  process.exit(1);
+}
 
 const SNAPSHOT_PATH = path.resolve(__dirname, 'seed-snapshot.json');
 
@@ -97,6 +118,15 @@ interface SnapshotCompetitor {
   domain: string;
 }
 
+/** Stage-2 revision event as recorded in a version-2 snapshot. */
+interface SnapshotRevision {
+  id: string;
+  topic: string;
+  decision: string;
+  event_date: string;
+  superseded_id: string | null;
+}
+
 interface Snapshot {
   version: number;
   api_url: string;
@@ -106,12 +136,15 @@ interface Snapshot {
     personas: SnapshotPersona[];
     signals: SnapshotSignal[];
     competitors: SnapshotCompetitor[];
+    /** Present from version 2 (seed.ts --stage 2). */
+    revisions?: SnapshotRevision[];
   };
   counts: {
     decisions: number;
     personas: number;
     signals: number;
     competitors: number;
+    revisions?: number;
   };
 }
 
@@ -205,6 +238,21 @@ async function runVerify(): Promise<boolean> {
     } else {
       console.log(`  ✗ MISSING: ${ss.theme.slice(0, 60)}`);
       failed++;
+    }
+  }
+
+  // Stage-2 revisions (version-2 snapshots only)
+  if (snapshot.entities.revisions && snapshot.entities.revisions.length > 0) {
+    console.log(`\nRevisions (expecting ${snapshot.entities.revisions.length}):`);
+    for (const sr of snapshot.entities.revisions) {
+      const found = decisions?.find((d) => d.id === sr.id || d.decision === sr.decision);
+      if (found) {
+        console.log(`  ✓ ${found.id}: [${sr.event_date}] ${sr.topic}`);
+        passed++;
+      } else {
+        console.log(`  ✗ MISSING: [${sr.event_date}] ${sr.topic}`);
+        failed++;
+      }
     }
   }
 
@@ -418,12 +466,160 @@ async function seedCompetitors(): Promise<{ counts: SeedCounts; entities: Snapsh
 }
 
 // ---------------------------------------------------------------------------
+// Stage 2 — the evolution round's revision event stream
+// ---------------------------------------------------------------------------
+
+function loadSnapshotOrDie(): Snapshot {
+  if (!fs.existsSync(SNAPSHOT_PATH)) {
+    console.error('Stage 2 requires a stage-1 snapshot at', SNAPSHOT_PATH);
+    console.error('Run stage 1 first: npx tsx benchmark/seed.ts --api-url=<url> --api-key=<key>');
+    process.exit(1);
+  }
+  return JSON.parse(fs.readFileSync(SNAPSHOT_PATH, 'utf-8')) as Snapshot;
+}
+
+/**
+ * Resolve an event's `supersedes_decision_text` to the workspace's REAL
+ * decision id via the snapshot — "D-011"/"D-019" are logical names only;
+ * the actual ids are workspace-specific. Same identity key (exact decision
+ * text) stage 1 and --verify use. Fails loudly: a stage-2 run must never
+ * silently drop a supersession edge.
+ */
+function resolveSupersededId(snapshot: Snapshot, e: RevisionEvent): string | null {
+  if (e.supersedes_decision_text === null) return null;
+  const found = snapshot.entities.decisions.find(
+    (d) => d.decision === e.supersedes_decision_text,
+  );
+  if (!found) {
+    console.error(`✗ Cannot resolve supersedes target for event "${e.topic}":`);
+    console.error(`  no snapshot decision matches text: "${e.supersedes_decision_text.slice(0, 80)}..."`);
+    console.error('  (is seed-snapshot.json from the same seed-data.ts revision?)');
+    process.exit(1);
+  }
+  return found.id;
+}
+
+/** Replay the revision events through the real capture path. Returns failure count. */
+async function runStage2(): Promise<number> {
+  const snapshot = loadSnapshotOrDie();
+  // Resolve every supersedes target up front — fail loudly before any write.
+  const plan = REVISION_EVENTS.map((event) => ({
+    event,
+    supersededId: resolveSupersededId(snapshot, event),
+  }));
+
+  if (DRY_RUN) {
+    console.log(`🌱 Stage 2 (dry-run): revision event replay plan — no network calls.\n`);
+    console.log('── Revision Events (arrival order) ──');
+    for (const { event, supersededId } of plan) {
+      console.log(`  ~ [${event.event_date}] ${event.topic}`);
+      console.log(
+        `      would POST /decisions/record${supersededId ? ` with supersedes: ["${supersededId}"]` : ''} (skipped if text already exists)`,
+      );
+    }
+    console.log(`\nDry run complete: ${plan.length} events. No decisions recorded; snapshot not modified.`);
+    return 0;
+  }
+
+  console.log(`🌱 Stage 2: replaying ${plan.length} revision events to ${API_URL}...`);
+  console.log('\n── Revision Events (arrival order) ──');
+
+  const counts: SeedCounts = { created: 0, skipped: 0, failed: 0 };
+  const entities: SnapshotRevision[] = [];
+
+  // Load existing decisions for idempotency (same mechanism as stage 1).
+  const { decisions: existing } = await apiGet<{ decisions: Array<{ decision: string; id: string; topic: string }> }>('/decisions?limit=500');
+
+  for (const { event, supersededId } of plan) {
+    try {
+      const found = existing?.find((d) => d.decision === event.decision);
+      if (found) {
+        console.log(`  - ${found.id}: [${event.event_date}] ${event.topic} (exists, skipped)`);
+        counts.skipped++;
+        entities.push({
+          id: found.id,
+          topic: event.topic,
+          decision: event.decision,
+          event_date: event.event_date,
+          superseded_id: supersededId,
+        });
+        continue;
+      }
+
+      const { event_date: _eventDate, supersedes_decision_text: _supText, ...payload } = event;
+      const body = supersededId ? { ...payload, supersedes: [supersededId] } : payload;
+      const result = await apiPost<{ record: { id: string; topic: string }; deduplicated: boolean }>(
+        '/decisions/record',
+        body,
+      );
+
+      // At stage-2 cadence the API's 2-minute exact-text dedup window should
+      // never fire — logged for the record either way.
+      if (result.deduplicated) {
+        console.log(`  - ${result.record.id}: [${event.event_date}] ${event.topic} (deduplicated by API)`);
+        counts.skipped++;
+      } else {
+        console.log(
+          `  ✓ ${result.record.id}: [${event.event_date}] ${event.topic}${supersededId ? ` (supersedes ${supersededId})` : ''}`,
+        );
+        counts.created++;
+      }
+      entities.push({
+        id: result.record.id,
+        topic: event.topic,
+        decision: event.decision,
+        event_date: event.event_date,
+        superseded_id: supersededId,
+      });
+    } catch (error) {
+      console.error(`  ✗ ${event.topic}: ${error instanceof Error ? error.message : 'Unknown error'}`);
+      counts.failed++;
+    }
+  }
+
+  // Stored-vs-sent text diff: the write path normalizes decision text
+  // (stripMarkdownForDecisions). Discrepancies are reportable findings for
+  // the evolution round, not errors.
+  try {
+    const { decisions: after } = await apiGet<{ decisions: Array<{ decision: string; id: string }> }>('/decisions?limit=500');
+    for (const ent of entities) {
+      const stored = after?.find((d) => d.id === ent.id);
+      if (stored && stored.decision !== ent.decision) {
+        console.warn(
+          `  ⚠ ${ent.id} ("${ent.topic}"): stored text differs from sent text — write-path normalization changed it (record as a finding).`,
+        );
+      }
+    }
+  } catch (error) {
+    console.warn(`  ⚠ stored-vs-sent text check skipped: ${error instanceof Error ? error.message : 'Unknown error'}`);
+  }
+
+  // Upgrade snapshot to version 2 with the revision entities, so --verify
+  // covers both stages and run reports can record which corpus a run saw.
+  const upgraded: Snapshot = {
+    ...snapshot,
+    version: 2,
+    entities: { ...snapshot.entities, revisions: entities },
+    counts: { ...snapshot.counts, revisions: entities.length },
+  };
+  fs.writeFileSync(SNAPSHOT_PATH, JSON.stringify(upgraded, null, 2), 'utf-8');
+  console.log(`\n✅ Snapshot upgraded to version 2 at ${path.relative(process.cwd(), SNAPSHOT_PATH)}`);
+
+  console.log('\n── Summary ──');
+  console.log(`  Revisions:   ${counts.created} created, ${counts.skipped} skipped, ${counts.failed} failed`);
+  return counts.failed;
+}
+
+// ---------------------------------------------------------------------------
 // Main
 // ---------------------------------------------------------------------------
 
 async function main() {
-  if (!API_URL || !API_KEY) {
-    console.error('Usage: npx tsx benchmark/seed.ts --api-url=<url> --api-key=<key> [--verify] [--dry-run]');
+  // Stage-2 dry-run is a pure local plan (snapshot + event literals) and
+  // deliberately needs no credentials and makes no network calls.
+  const stage2DryRun = STAGE === '2' && DRY_RUN;
+  if ((!API_URL || !API_KEY) && !stage2DryRun) {
+    console.error('Usage: npx tsx benchmark/seed.ts --api-url=<url> --api-key=<key> [--stage 1|2] [--verify] [--dry-run]');
     console.error('  Or set BRIEF_API_URL and BRIEF_API_KEY environment variables.');
     process.exit(1);
   }
@@ -432,6 +628,23 @@ async function main() {
   if (VERIFY) {
     const ok = await runVerify();
     process.exit(ok ? 0 : 1);
+  }
+
+  // Stage 2: revision event replay only (stage-1 corpus must already exist).
+  if (STAGE === '2') {
+    const failedCount = await runStage2();
+    if (failedCount > 0) {
+      console.error(`\n⚠️  ${failedCount} revision events failed to seed.`);
+    } else {
+      console.log('\n✅ Done!');
+    }
+    process.exit(failedCount > 0 ? 1 : 0);
+  }
+
+  // Stage 1 from here on. Creds were verified above for every path that can
+  // reach this point; this re-check only restores TypeScript narrowing.
+  if (!API_URL || !API_KEY) {
+    process.exit(1);
   }
 
   const mode = DRY_RUN ? ' (dry-run)' : '';

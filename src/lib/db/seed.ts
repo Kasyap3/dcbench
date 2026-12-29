@@ -69,6 +69,8 @@ async function seed() {
     "login",
     "internal.heartbeat",
     "internal.config_sync",
+    "debug.trace",
+    "debug.query_timing",
   ];
   const now = Date.now();
 

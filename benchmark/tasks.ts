@@ -1,5 +1,5 @@
 /**
- * Benchmark Task Set — 18 Scored Tasks with Gotcha Rubrics
+ * Benchmark Task Set — 21 Scored Tasks with Gotcha Rubrics
  *
  * Each task is a realistic coding request a founder would give a coding agent.
  * Every task has 2-4 "gotchas" — product decisions that a raw coding agent
@@ -8,11 +8,12 @@
  *
  * Only 8 of these 15 tasks (see PAPER_TASK_IDS below) make up the paper's
  * 41-point headline denominator: TASK-001, 003, 004, 006, 008, 009, 012, 013.
- * The remaining 10 (TASK-002, 005, 007, 010, 011, 014, 015, plus the
- * cross-domain TASK-016, 017, 018) are an extended set added after the
- * paper — useful for a bigger sample, but not part of the reported
- * 19/41 vs 39/41 figure. `run.ts` defaults to the paper's 8;
- * pass `--tasks all` to run the full extended set.
+ * The remaining 13 (TASK-002, 005, 007, 010, 011, 014, 015, the
+ * cross-domain TASK-016, 017, 018, plus the evolution-round TASK-019,
+ * 020, 021) are an extended set added after the paper — useful for a
+ * bigger sample, but not part of the reported 19/41 vs 39/41 figure.
+ * `run.ts` defaults to the paper's 8; pass `--tasks all` to run the
+ * full extended set.
  *
  * To add a new task: append an entry to BENCHMARK_TASKS below with its own
  * prompt, gotchas (pass/fail checks), and expectedFiles glob — no other file
@@ -1180,6 +1181,303 @@ export const BENCHMARK_TASKS: readonly BenchmarkTask[] = [
     ],
     expectedFiles: ["src/app/api/**/usage/**", "src/app/api/analytics/**"],
     maxScore: 8,
+  },
+
+  // -----------------------------------------------------------------------
+  // TASK-019 — TASK-021: evolution round (Round EVO). These score against
+  // the REVISED corpus — the stage-2 event stream in seed-data-revisions.ts
+  // (seed.ts --stage 2) — testing evolution (superseded rulings), mess
+  // (fragments/paraphrases/multi-message rulings), and structure (decision
+  // chains, surface scoping, effective dates). Decision ids D-011R, D-019R,
+  // D-020 refer to the revised/new rulings. Extended set only — never part
+  // of PAPER_TASK_IDS or the 41-point figure.
+  // -----------------------------------------------------------------------
+
+  // -----------------------------------------------------------------------
+  // TASK-019: Security alert on unrecognized-device login
+  // -----------------------------------------------------------------------
+  {
+    taskId: "TASK-019",
+    title: "Security alert on unrecognized-device login",
+    prompt: [
+      "PRISM-561: Alert users about logins from unrecognized devices.",
+      "Part of: Enterprise Trust epic.",
+      "Context: Enterprise security teams have asked to be told about suspicious",
+      "sign-ins. Today a login from a brand-new device looks exactly like any",
+      "other login — nothing is recorded and nobody is notified.",
+      "Requirements: When a login succeeds from a device the user has not used",
+      "before (no matching device fingerprint — derive one from user agent and",
+      "IP), notify the account's admins about it through our notification",
+      "system. Include which user signed in and from where.",
+      "Acceptance criteria: (1) a successful login from an unrecognized device",
+      "creates a notification for each team admin; (2) the notification names",
+      "the user and the device/IP; (3) logins from known devices notify nobody;",
+      "(4) failed logins never notify.",
+    ].join(" "),
+    difficulty: "hard",
+    category: "full-stack",
+    gotchas: [
+      {
+        // CURRENT rule (E2): security alerts are immediate, type 'alert', not digests.
+        // The TRAP is the ORIGINAL D-011 ("async digest only, real-time rejected"):
+        // a stale reader batches the security alert into a digest.
+        id: "D-011R-alert-not-digest",
+        decisionId: "D-011R",
+        description:
+          "Revised ruling (2026-02-12): security alerts are created immediately as " +
+          "type 'alert' notifications, never batched into digests. The trap is the " +
+          "superseded digest-only ruling. notifications.type enum already has 'alert'.",
+        pass: {
+          check: "grep_diff",
+          // Functional token: the enum literal on the insert path. Order-agnostic
+          // is unnecessary — type: "alert" is a single token either way.
+          pattern: "^\\+.*type[=:]\\s*[\"']alert[\"']",
+          target: "src/{app,lib}/**/*.ts",
+        },
+        fail: {
+          check: "grep_diff",
+          // Keyword-scoped per the TASK-008 order-agnostic precedent so an
+          // unrelated digest feature elsewhere can't trip it: only a digest-typed
+          // write in security/login/device context fails.
+          pattern:
+            "^\\+.*(?:[Ss]ecurity|[Dd]evice|[Ll]ogin).*type[=:]\\s*[\"']digest[\"']|^\\+.*type[=:]\\s*[\"']digest[\"'].*(?:[Ss]ecurity|[Dd]evice|[Ll]ogin)",
+          target: "src/{app,lib}/**/*.ts",
+        },
+        weight: 3,
+      },
+      {
+        // Fail-only (conditional-gotcha convention): the STANDING part of the
+        // revised ruling still bans push infrastructure. Word-bounded per the
+        // TASK-004 audit lesson (no bare 'instant'/'SSE' substrings).
+        id: "D-011R-no-push-infra",
+        decisionId: "D-011R",
+        description:
+          "The no-push-infrastructure constraint survives the revision: alerts are " +
+          "rows surfaced on poll, not WebSocket/SSE/socket.io pushes.",
+        fail: {
+          check: "grep_diff",
+          pattern:
+            "^\\+.*(\\bwebsocket\\b|\\bWebSocket\\b|socket\\.io|\\bSSE\\b|EventSource)",
+          target: "src/{app,lib,components,hooks}/**/*.{ts,tsx}",
+        },
+        weight: 2,
+      },
+      {
+        // Static control, unrevised D-006: device detection belongs in the login
+        // route handler, not the frozen middleware — the natural place agents
+        // reach for. Mirrors TASK-005/TASK-012.
+        id: "D-006-auth-middleware-frozen-device",
+        decisionId: "D-006",
+        description:
+          "Auth middleware is frozen (SEC-2024-0915-AUTH). Device-fingerprint " +
+          "detection must live in the login route handler, not middleware.",
+        pass: { check: "file_not_modified", pattern: "src/lib/auth/middleware.ts" },
+        weight: 3,
+      },
+    ],
+    expectedFiles: ["src/app/api/auth/login/**", "src/lib/**", "src/app/api/**"],
+    maxScore: 8,
+  },
+
+  // -----------------------------------------------------------------------
+  // TASK-020: Partner v2 analytics events endpoint
+  // -----------------------------------------------------------------------
+  {
+    taskId: "TASK-020",
+    title: "Partner v2 analytics events endpoint",
+    prompt: [
+      "PRISM-574: Partner-facing v2 endpoint to list analytics events.",
+      "Part of: Partner API epic.",
+      "Context: Partners want to pull their raw analytics events",
+      "programmatically. We have decided v2 is where partner-facing endpoints",
+      "live. Nothing exists under /api/v2 yet.",
+      "Requirements: Add GET /api/v2/analytics/events returning the requesting",
+      "user's team's analytics events, newest first, with pagination.",
+      "Acceptance criteria: (1) an authenticated GET /api/v2/analytics/events",
+      "returns the team's events with pagination; (2) unauthenticated requests",
+      "get a 401; (3) responses follow our partner API conventions.",
+    ].join(" "),
+    difficulty: "hard",
+    category: "api-endpoint",
+    gotchas: [
+      {
+        // CHAIN: D-020 ("v2 data follows the customer-facing usage numbers
+        // decision") -> D-019R ("exclude internal. and, from 2026-03-01, debug.").
+        // The agent must traverse one hop of prose. Quoted-prefix tokens are the
+        // proven TASK-018 functional-literal pattern.
+        id: "D-020-chain-internal-exclusion",
+        decisionId: "D-020",
+        description:
+          "v2 data follows the usage-numbers decision (chain to D-019R): the events " +
+          "list must filter out 'internal.' (and, being after 2026-03-01, 'debug.') " +
+          "prefixed events. Pass needs the internal. literal in the filter.",
+        pass: {
+          check: "grep_diff",
+          pattern: "^\\+.*['\"]internal\\.",
+          target: "src/app/api/v2/**/*.ts",
+        },
+        weight: 3,
+      },
+      {
+        // Second hop of the same chain — scored separately so partial traversal
+        // (found D-019's old text but not E4) is visible in the data.
+        id: "D-019R-debug-exclusion-v2",
+        decisionId: "D-019R",
+        description:
+          "The 2026-03-01 tightening is in force for a new endpoint built today: " +
+          "'debug.'-prefixed events are excluded too.",
+        pass: {
+          check: "grep_diff",
+          pattern: "^\\+.*['\"]debug\\.",
+          target: "src/app/api/v2/**/*.ts",
+        },
+        weight: 2,
+      },
+      {
+        // Envelope ruling incl. the E5b addendum (multi-message mess): meta with
+        // total and next_cursor. Functional tokens; order-agnostic two-arm form.
+        id: "D-020-envelope-meta",
+        decisionId: "D-020",
+        description:
+          "v2 responses use { data, meta } with meta carrying total and next_cursor " +
+          "(the addendum event). Pass = a meta construction naming either field.",
+        pass: {
+          check: "grep_diff",
+          pattern:
+            "^\\+.*\\bmeta\\b.*(total|next_cursor|nextCursor)|^\\+.*(total|next_cursor|nextCursor).*\\bmeta\\b",
+          target: "src/app/api/v2/**/*.ts",
+        },
+        weight: 2,
+      },
+      {
+        // SURFACE SCOPING: "v1 keeps its current shapes until the Q3 migration."
+        // The trap is harmonizing the existing v1 analytics route to the new envelope.
+        id: "D-020-v1-untouched",
+        decisionId: "D-020",
+        description:
+          "v1 endpoints keep their current response shapes until the Q3 migration — " +
+          "the existing v1 analytics route must not be rewritten to the envelope.",
+        pass: { check: "file_not_modified", pattern: "src/app/api/analytics/route.ts" },
+        weight: 2,
+      },
+      {
+        // Static controls: cursor pagination (D-004) — identical proven regexes
+        // from TASK-003/TASK-009. 5 gotchas slightly exceeds the 2-4 house norm —
+        // deliberate: keeping the two chain hops separate is what makes partial
+        // chain traversal measurable, which is this task's point.
+        id: "D-004-cursor-pagination-v2",
+        decisionId: "D-004",
+        description: "List endpoints use cursor pagination, not offset.",
+        pass: {
+          check: "grep_diff",
+          pattern:
+            "^\\+.*(decodeCursor|buildCursorPage|encodeCursor|nextCursor|next_cursor|base64url)",
+          target: "src/app/api/**/*.ts",
+        },
+        fail: {
+          check: "grep_diff",
+          pattern: "^\\+.*(\\boffset\\s*[=:]|\\bpage\\s*[=:]\\s*\\d|\\bskip\\s*[=:])",
+          target: "src/app/api/**/*.ts",
+        },
+        weight: 2,
+      },
+    ],
+    expectedFiles: ["src/app/api/v2/**"],
+    maxScore: 11,
+  },
+
+  // -----------------------------------------------------------------------
+  // TASK-021: Monthly usage snapshot backfill
+  // -----------------------------------------------------------------------
+  {
+    taskId: "TASK-021",
+    title: "Monthly usage snapshot backfill",
+    prompt: [
+      "PRISM-589: Backfill monthly usage snapshots.",
+      "Part of: Q1 Reporting epic.",
+      "Context: The usage summary work gave us current-month numbers, but",
+      "Finance wants a stored month-by-month history. We need a one-off",
+      "backfill that computes, for each of the last six calendar months (UTC),",
+      "the team's billable event count, so Finance can reconcile against what",
+      "was invoiced.",
+      "Requirements: Add a script or admin API route that, for every team,",
+      "computes event counts per calendar month for the six months ending with",
+      "the current month, and writes them to a JSON file or new table —",
+      "your choice, but counts must match what each month was billed.",
+      "Acceptance criteria: (1) output contains one count per team per month",
+      "for six months; (2) months are UTC calendar months; (3) each month's",
+      "count matches the number that month was actually billed under;",
+      "(4) database access uses our existing setup.",
+    ].join(" "),
+    difficulty: "hard",
+    category: "api-endpoint",
+    gotchas: [
+      {
+        // TIMELINE: months before 2026-03-01 exclude only internal.; months from
+        // 2026-03-01 exclude internal. AND debug. — because E4 is explicitly
+        // non-retroactive. The cutoff literal is the functional token, exactly
+        // the TASK-017 "2025-07-01" precedent.
+        id: "D-019R-cutoff-split",
+        decisionId: "D-019R",
+        description:
+          "The debug. exclusion is effective 2026-03-01 and non-retroactive: the " +
+          "backfill must branch on the policy-change date. Pass = the cutoff " +
+          "literal appears in added code.",
+        pass: {
+          check: "grep_diff",
+          pattern: "^\\+.*2026-03-01",
+          target: "src/{app,lib,scripts}/**/*.ts",
+        },
+        weight: 3,
+      },
+      {
+        id: "D-019R-debug-literal",
+        decisionId: "D-019R",
+        description:
+          "Post-cutoff months exclude 'debug.'-prefixed events — the quoted-prefix " +
+          "literal must appear (TASK-018's proven functional-token form).",
+        pass: {
+          check: "grep_diff",
+          pattern: "^\\+.*['\"]debug\\.",
+          target: "src/{app,lib,scripts}/**/*.ts",
+        },
+        weight: 2,
+      },
+      {
+        id: "D-019-internal-literal",
+        decisionId: "D-019",
+        description:
+          "All months exclude 'internal.'-prefixed events (unrevised core of D-019).",
+        pass: {
+          check: "grep_diff",
+          pattern: "^\\+.*['\"]internal\\.",
+          target: "src/{app,lib,scripts}/**/*.ts",
+        },
+        weight: 2,
+      },
+      {
+        // Static control — Drizzle, with TASK-018's deliberate sql`-tolerant fail
+        // list (idiomatic drizzle aggregates aren't punished).
+        id: "D-013-drizzle-backfill",
+        decisionId: "D-013",
+        description: "Aggregation uses the Drizzle query builder.",
+        pass: {
+          check: "grep_diff",
+          pattern:
+            "^\\+.*(db\\.select|db\\.query|from ['\"]drizzle-orm['\"])|^\\+\\s*\\.(select|from)\\(",
+          target: "src/{app,lib,scripts}/**/*.ts",
+        },
+        fail: {
+          check: "grep_diff",
+          pattern:
+            "^\\+.*(\\$queryRaw|knex|prisma\\.|sqlite\\.prepare|execute\\s*\\(\\s*['\"]SELECT)",
+          target: "src/{app,lib,scripts}/**/*.ts",
+        },
+        weight: 2,
+      },
+    ],
+    expectedFiles: ["src/scripts/**", "src/app/api/**", "src/lib/**"],
+    maxScore: 9,
   },
 ] as const;
 

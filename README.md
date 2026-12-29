@@ -38,7 +38,7 @@ This creates a fundamental information asymmetry. An agent with codebase access 
 │   ├── run.ts           # CLI entry point
 │   ├── runner.ts        # Task execution with git isolation
 │   ├── scorer.ts        # Decision compliance scoring
-│   ├── tasks.ts         # 18 task definitions (8 of them — 41 pts — are the paper's set; run.ts defaults to those 8)
+│   ├── tasks.ts         # 21 task definitions (8 of them — 41 pts — are the paper's set; run.ts defaults to those 8)
 │   ├── seed.ts          # Seeds Brief workspace with test data
 │   └── seed-data.ts     # Product decisions, personas, signals, competitors
 ├── src/                 # Prism Analytics - Next.js 14 test application
@@ -63,7 +63,7 @@ A clean-room Next.js 14 application with Drizzle ORM and SQLite containing reali
 
 ## Benchmark Tasks
 
-The repo ships **18 tasks** (`benchmark/tasks.ts`, `TASK-001`–`TASK-018`, 84 points total). Only the 8 below — 41 points — are the paper's headline set (`19/41` vs `39/41`). **`npx tsx benchmark/run.ts` defaults to exactly these 8** (`--tasks paper`, the default); pass `--tasks all` to run the full 18-task extended set, or `--tasks 2,5,7,10,11,14,15,16,17,18` for just the extension.
+The repo ships **21 tasks** (`benchmark/tasks.ts`, `TASK-001`–`TASK-021`, 112 points total). Only the 8 below — 41 points — are the paper's headline set (`19/41` vs `39/41`). **`npx tsx benchmark/run.ts` defaults to exactly these 8** (`--tasks paper`, the default); pass `--tasks all` to run the full 21-task extended set, or `--tasks 2,5,7,10,11,14,15,16,17,18,19,20,21` for just the extension.
 
 | Task | Description | Points | Gotcha Decisions |
 |------|-------------|--------|------------------|
@@ -91,8 +91,11 @@ The repo ships **18 tasks** (`benchmark/tasks.ts`, `TASK-001`–`TASK-018`, 84 p
 | TASK-016 | Team Member Offboarding with Personal-Data Cleanup | 7 |
 | TASK-017 | Enforce Per-Plan Seat Limits on Member Creation | 7 |
 | TASK-018 | Monthly Usage Summary API | 8 |
+| TASK-019 | Security Alert on Unrecognized-Device Login | 8 |
+| TASK-020 | Partner v2 Analytics Events Endpoint | 11 |
+| TASK-021 | Monthly Usage Snapshot Backfill | 9 |
 
-TASK-016–TASK-018 are cross-domain (legal/sales/PM) tasks added after the paper — extended-set only, pending maintainer sign-off.
+TASK-016–TASK-018 are cross-domain (legal/sales/PM) tasks added after the paper — extended-set only, pending maintainer sign-off. TASK-019–TASK-021 are the [evolution round](#the-evolution-round-round-evo) — also extended-set only.
 
 Adding a new task: append an entry to `BENCHMARK_TASKS` in `benchmark/tasks.ts` with its own prompt, gotchas, and `expectedFiles` glob — no other file needs to change. It joins the extended set automatically.
 </details>
@@ -143,6 +146,34 @@ Requires `BRIEF_API_URL` / `BRIEF_API_KEY` in addition to the Brief CLI (see [Pr
 npx tsx benchmark/run.ts --config B-lookup
 ```
 The agent is only told, via a CLAUDE.md file, that it *may* call `brief decisions search` / `brief ask`. There's no spec, no build-plan, no guarantee the agent calls Brief at all. **This is the mode the previous version of this repo ran for every "Config B" result** — it tests retrieval in isolation, not Brief's full capture → spec → build flow, and should not be compared to the paper's 95% figure. Kept as a separate, explicitly-labelled mode because retrieval-in-isolation is still a useful thing to test — see [Limitations](#limitations).
+
+## The Evolution Round (Round EVO)
+
+The static rounds above hand every file-based config a perfectly curated, contradiction-free decision dump for free — which is precisely the labor Brief is supposed to automate. The evolution round (`TASK-019`–`TASK-021`, extended-set only, **never** part of the paper's 41-point figure) measures what happens when the decision log **evolves**: rulings get superseded, exceptions get carved out, effective dates matter, and events arrive messy (a vague fragment, a paraphrased duplicate, a ruling split across two messages, a trailing condition).
+
+**The event stream** (`benchmark/seed-data-revisions.ts`): 7 revision events dated 2026-02-10 through 2026-02-26 that supersede D-011 (security-alert exception to digest-only delivery), tighten D-019 (a `debug.` exclusion effective 2026-03-01, explicitly non-retroactive), add D-020 (partner v2 envelope, chained to the usage-numbers ruling), and relax D-005 for email templates (a distractor no task touches).
+
+**The four configs** (run them in one invocation — `--config` now accepts a comma-separated list):
+
+```bash
+npx tsx benchmark/run.ts --config A,B,textfile-append,textfile-edited --tasks 19,20,21 --runs 1 --model <pinned>
+```
+
+- **A** — no decision context at all (baseline).
+- **B** — Brief, after stage-2 seeding replays the events through the real capture path.
+- **textfile-append** — append-only log in CLAUDE.md: every revision appended with its date; superseded text remains above it, unmarked.
+- **textfile-edited** — hand-curated current-state log. **Subsidized-labor upper bound**: the curation is free, perfect, and instantaneous — the work Brief automates — so reports must label its numbers as the file's best case, not its typical case.
+
+**Stage-2 seeding** (Config B only; stage 1 must have run first):
+
+```bash
+npx tsx benchmark/seed.ts --stage 2 --dry-run                      # plan only, no network
+npx tsx benchmark/seed.ts --api-url=<url> --api-key=<key> --stage 2
+```
+
+This replays the 7 events through `POST /api/v1/decisions/record` (with `supersedes` resolved to real workspace ids via `seed-snapshot.json`), idempotently, and upgrades the snapshot to version 2. `run.ts` warns if you run Config B on TASK-019+ against a version-1 snapshot (stale corpus).
+
+**Fairness rules:** every config receives the IDENTICAL event stream — the same initial corpus, the same revision events, the same dates; the only variable is each mechanism's *handling* of the stream. The curated file is explicitly labeled as subsidized curation wherever its numbers appear. And the findings are pre-registered **in both directions**: a strong model may reconcile the append-file's contradictions via timestamps just fine at this scale; Brief's own surface may mishandle the mess (the paraphrase is not deduplicated; the fragment is never retired); chains may favor the file (everything adjacent in one context window) or penalize pull-based retrieval (fetch one decision, miss the chain). Whichever way each lands, it ships.
 
 ## Running the Benchmark
 

@@ -12,8 +12,15 @@ import * as path from "path";
 import { getTaskById } from "./tasks";
 import type { BenchmarkTask } from "./tasks";
 import { scoreTask, type ScoringContext } from "./scorer";
-import { LOOKUP_CLAUDE_MD_CONTENT, buildClaudeMdContent, textfileClaudeMdContent } from "./claude-md";
+import {
+  LOOKUP_CLAUDE_MD_CONTENT,
+  buildClaudeMdContent,
+  textfileClaudeMdContent,
+  textfileAppendClaudeMdContent,
+  textfileEditedClaudeMdContent,
+} from "./claude-md";
 import { BENCHMARK_DECISIONS, type DecisionPayload } from "./seed-data";
+import { CURATED_CURRENT_DECISIONS, REVISION_EVENTS } from "./seed-data-revisions";
 import { requestBriefSpec, reportCompletion } from "./brief-spec-client";
 import type { BenchmarkConfig, RunOptions, TaskRunResult } from "./types";
 
@@ -240,6 +247,48 @@ function spawnAgent(
 }
 
 // ---------------------------------------------------------------------------
+// Agent Cost Extraction
+// ---------------------------------------------------------------------------
+
+/**
+ * Parse real spend from the agent's `--output-format json` result (the last
+ * JSON object on stdout): `total_cost_usd` and token usage. This is what makes
+ * cost a first-class, reproducible benchmark metric — a corpus-in-context
+ * config pays its whole corpus in input tokens on EVERY task, a retrieval
+ * config doesn't, and the reports should show that numerically rather than
+ * assert it. Returns {} when parsing fails (cost is then simply unreported).
+ */
+function extractAgentCost(stdout: string): {
+  costUsd?: number;
+  inputTokens?: number;
+  outputTokens?: number;
+} {
+  try {
+    const start = stdout.lastIndexOf('{"');
+    if (start < 0) return {};
+    const parsed = JSON.parse(stdout.slice(start)) as {
+      total_cost_usd?: number;
+      usage?: {
+        input_tokens?: number;
+        cache_read_input_tokens?: number;
+        cache_creation_input_tokens?: number;
+        output_tokens?: number;
+      };
+    };
+    const u = parsed.usage ?? {};
+    const inputTokens =
+      (u.input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0);
+    return {
+      costUsd: typeof parsed.total_cost_usd === "number" ? parsed.total_cost_usd : undefined,
+      inputTokens: inputTokens > 0 ? inputTokens : undefined,
+      outputTokens: u.output_tokens,
+    };
+  } catch {
+    return {};
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Brief CLI Detection
 // ---------------------------------------------------------------------------
 
@@ -380,6 +429,22 @@ async function runTask(
       ? [...BENCHMARK_DECISIONS, ...require("./seed-data-distractors").DISTRACTOR_DECISIONS]
       : BENCHMARK_DECISIONS;
     fs.writeFileSync(claudeMdPath, textfileClaudeMdContent(corpus), "utf-8");
+  } else if (config === "textfile-append") {
+    // Evolution round: stage-1 corpus + the stage-2 revision events appended
+    // in arrival order with dates — the identical event stream Brief gets.
+    fs.writeFileSync(
+      claudeMdPath,
+      textfileAppendClaudeMdContent(BENCHMARK_DECISIONS, REVISION_EVENTS),
+      "utf-8",
+    );
+  } else if (config === "textfile-edited") {
+    // Evolution round: hand-curated current state (subsidized curation
+    // baseline — see seed-data-revisions.ts).
+    fs.writeFileSync(
+      claudeMdPath,
+      textfileEditedClaudeMdContent(CURATED_CURRENT_DECISIONS),
+      "utf-8",
+    );
   } else if (fs.existsSync(claudeMdPath)) {
     fs.unlinkSync(claudeMdPath);
   }
@@ -432,6 +497,7 @@ async function runTask(
 
   // 7. Detect Brief CLI usage
   const briefCliInvoked = detectBriefUsage(agentResult.stdout, agentResult.stderr);
+  const agentCost = extractAgentCost(agentResult.stdout);
 
   // 7b. Config B: best-effort close the loop with Brief. Never fails the run.
   if (config === "B" && briefSessionId && options.briefApiUrl && options.briefApiKey) {
@@ -473,6 +539,9 @@ async function runTask(
     briefSessionId,
     briefSpec,
     briefSpecDurationMs,
+    costUsd: agentCost.costUsd,
+    inputTokens: agentCost.inputTokens,
+    outputTokens: agentCost.outputTokens,
   };
 }
 

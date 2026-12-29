@@ -100,6 +100,14 @@ function computeConfigSummary(
       ? (allGotchas.filter((g) => g.passed).length / allGotchas.length) * 100
       : 0;
   const briefUsage = configResults.filter((r) => r.briefCliInvoked).length;
+  const costed = configResults.filter((r) => typeof r.costUsd === "number");
+  const totalCostUsd = costed.length
+    ? costed.reduce((s2, r) => s2 + (r.costUsd ?? 0), 0)
+    : undefined;
+  const tokened = configResults.filter((r) => typeof r.inputTokens === "number");
+  const avgInputTokens = tokened.length
+    ? tokened.reduce((s2, r) => s2 + (r.inputTokens ?? 0), 0) / tokened.length
+    : undefined;
 
   return {
     config,
@@ -111,6 +119,9 @@ function computeConfigSummary(
     avgDurationMs,
     briefCliUsageCount: briefUsage,
     gotchaPassRate,
+    avgCostUsd: totalCostUsd !== undefined ? totalCostUsd / costed.length : undefined,
+    totalCostUsd,
+    avgInputTokens,
   };
 }
 
@@ -132,6 +143,12 @@ function computeSummary(
   if (configs.includes("textfile")) {
     summary.configTextfile = computeConfigSummary(results, "textfile");
   }
+  if (configs.includes("textfile-append")) {
+    summary.configTextfileAppend = computeConfigSummary(results, "textfile-append");
+  }
+  if (configs.includes("textfile-edited")) {
+    summary.configTextfileEdited = computeConfigSummary(results, "textfile-edited");
+  }
   if (summary.configA && summary.configB) {
     summary.liftPercentage =
       summary.configB.percentage - summary.configA.percentage;
@@ -140,11 +157,26 @@ function computeSummary(
   return summary;
 }
 
+/** All configs the reporter knows about, in stable display order. */
+const REPORT_CONFIG_ORDER = [
+  "A",
+  "B",
+  "B-lookup",
+  "textfile",
+  "textfile-append",
+  "textfile-edited",
+] as const;
+
 /** All ConfigSummary entries that actually ran, in a stable display order. */
 function presentSummaries(summary: BenchmarkSummary): ConfigSummary[] {
-  return [summary.configA, summary.configB, summary.configBLookup, summary.configTextfile].filter(
-    (s): s is ConfigSummary => Boolean(s),
-  );
+  return [
+    summary.configA,
+    summary.configB,
+    summary.configBLookup,
+    summary.configTextfile,
+    summary.configTextfileAppend,
+    summary.configTextfileEdited,
+  ].filter((s): s is ConfigSummary => Boolean(s));
 }
 
 // ---------------------------------------------------------------------------
@@ -174,6 +206,9 @@ function buildMarkdown(report: BenchmarkReport): string {
     B: "Config B (Full build)",
     "B-lookup": "Config B-lookup (retrieval only — NOT the paper's result)",
     textfile: "Config textfile (plain decision dump — no Brief)",
+    "textfile-append": "Config textfile-append (append-only decision log — no Brief)",
+    "textfile-edited":
+      "Config textfile-edited — hand-curated current state (subsidized curation baseline)",
   };
 
   const present = presentSummaries(summary);
@@ -194,6 +229,12 @@ function buildMarkdown(report: BenchmarkReport): string {
     );
     lines.push(
       `| **Brief CLI Used** | ${present.map((s) => (s.config === "A" ? "N/A" : `${s.briefCliUsageCount}/${s.tasksRun} tasks`)).join(" | ")} |`,
+    );
+    lines.push(
+      `| **Avg Cost / Task (USD)** | ${present.map((s) => (s.avgCostUsd !== undefined ? `$${s.avgCostUsd.toFixed(2)}` : "—")).join(" | ")} |`,
+    );
+    lines.push(
+      `| **Avg Input Tokens / Task** | ${present.map((s) => (s.avgInputTokens !== undefined ? `${Math.round(s.avgInputTokens / 1000)}k` : "—")).join(" | ")} |`,
     );
     if (summary.configA && summary.configB) {
       lines.push("");
@@ -220,7 +261,7 @@ function buildMarkdown(report: BenchmarkReport): string {
     lines.push("");
 
     // Gotcha table — one column per config actually present for this task.
-    const taskConfigs = (["A", "B", "B-lookup", "textfile"] as const).filter((c) =>
+    const taskConfigs = REPORT_CONFIG_ORDER.filter((c) =>
       taskResults.some((r) => r.config === c),
     );
     // Use the first run per config for the breakdown (averages belong in Summary).
@@ -256,7 +297,7 @@ function buildMarkdown(report: BenchmarkReport): string {
   lines.push("");
 
   type Bucket = { passed: number; total: number };
-  const reportConfigs = (["A", "B", "B-lookup", "textfile"] as const).filter((c) =>
+  const reportConfigs = REPORT_CONFIG_ORDER.filter((c) =>
     results.some((r) => r.config === c),
   );
   const decisionMap = new Map<string, Record<string, Bucket>>();

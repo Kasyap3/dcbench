@@ -6,6 +6,8 @@
  *   npx tsx benchmark/run.ts                          # Paper's 8 tasks, Config A+B, 3 runs each (default)
  *   npx tsx benchmark/run.ts --config A               # Config A only
  *   npx tsx benchmark/run.ts --config B-lookup         # Retrieval-only mode (NOT the paper's result)
+ *   npx tsx benchmark/run.ts --config A,B,textfile-append,textfile-edited \
+ *                            --tasks 19,20,21 --runs 1  # Evolution round (comma-separated configs)
  *   npx tsx benchmark/run.ts --tasks all               # Extended 15-task set instead of the paper's 8
  *   npx tsx benchmark/run.ts --tasks 1,3,5             # Explicit subset of tasks
  *   npx tsx benchmark/run.ts --dry-run                 # Print plan without executing
@@ -17,6 +19,7 @@
  * --brief-api-key) — the same credentials used by benchmark/seed.ts.
  */
 
+import * as fs from "fs";
 import * as path from "path";
 
 import { BENCHMARK_TASKS, PAPER_TASK_IDS, getTaskById } from "./tasks";
@@ -56,21 +59,34 @@ function getArgValue(args: string[], flag: string): string | undefined {
 function parseArgs(): RunOptions {
   const args = process.argv.slice(2);
 
-  // --config A|B|B-lookup|both (default: both — meaning A + B, the paper's comparison)
+  // --config A|B|B-lookup|textfile|textfile-append|textfile-edited|both,
+  // or a comma-separated list (e.g. --config A,B,textfile-append,textfile-edited
+  // for the evolution round in one invocation).
+  // Default: both — meaning A + B, the paper's comparison.
+  const VALID_CONFIGS: readonly BenchmarkConfig[] = [
+    "A",
+    "B",
+    "B-lookup",
+    "textfile",
+    "textfile-append",
+    "textfile-edited",
+  ];
   const configArg = getArgValue(args, "--config") || "both";
   let configs: BenchmarkConfig[];
   if (configArg === "both") {
     configs = ["A", "B"];
-  } else if (
-    configArg === "A" ||
-    configArg === "B" ||
-    configArg === "B-lookup" ||
-    configArg === "textfile"
-  ) {
-    configs = [configArg];
   } else {
-    console.error(`Invalid --config: ${configArg}. Must be A, B, B-lookup, textfile, or both.`);
-    process.exit(1);
+    const parsed = configArg.split(",").map((c) => c.trim()).filter(Boolean);
+    const invalid = parsed.filter(
+      (c) => !(VALID_CONFIGS as readonly string[]).includes(c),
+    );
+    if (parsed.length === 0 || invalid.length > 0) {
+      console.error(
+        `Invalid --config: ${configArg}. Must be "both" or a comma-separated list of: ${VALID_CONFIGS.join(", ")}.`,
+      );
+      process.exit(1);
+    }
+    configs = Array.from(new Set(parsed)) as BenchmarkConfig[];
   }
 
   // --tasks paper|all|1,2,3 (default: paper — the 8-task/41-point set the headline numbers use)
@@ -159,6 +175,38 @@ function parseArgs(): RunOptions {
 // Main
 // ---------------------------------------------------------------------------
 
+/**
+ * Stale-corpus guard (mirrors the --distractors lockstep warning): the
+ * evolution-round tasks (TASK-019+) score Config B against the stage-2
+ * revised corpus. If the snapshot was never upgraded by
+ * `seed.ts --stage 2` (version < 2), Brief is still serving the
+ * pre-revision rulings and the comparison is apples-to-oranges.
+ */
+function warnIfStage2CorpusStale(options: RunOptions, repoPath: string): void {
+  if (!options.configs.includes("B")) return;
+  const hasEvoTask = options.taskIds.some((id) => {
+    const m = id.match(/^TASK-(\d+)$/);
+    return m ? parseInt(m[1], 10) >= 19 : false;
+  });
+  if (!hasEvoTask) return;
+
+  const snapshotPath = path.join(repoPath, "benchmark", "seed-snapshot.json");
+  let version = 0;
+  try {
+    version = (JSON.parse(fs.readFileSync(snapshotPath, "utf-8")) as { version?: number }).version ?? 0;
+  } catch {
+    // Missing/unreadable snapshot — preflight handles the hard failure; warn here.
+  }
+  if (version < 2) {
+    console.warn(
+      "WARNING: evolution-round task(s) (TASK-019+) with Config B, but seed-snapshot.json " +
+        `is ${version === 0 ? "missing" : `version ${version}`} — the stage-2 revision events ` +
+        "have not been replayed into Brief. Run `npx tsx benchmark/seed.ts --stage 2` first, " +
+        "or Brief will serve the pre-revision corpus (stale comparison).",
+    );
+  }
+}
+
 async function main() {
   const options = parseArgs();
   const repoPath = path.resolve(__dirname, "..");
@@ -172,6 +220,8 @@ async function main() {
   console.log(`Dry run:  ${options.dryRun}`);
   console.log(`Verbose:  ${options.verbose}`);
   console.log("");
+
+  warnIfStage2CorpusStale(options, repoPath);
 
   // Preflight checks (skip in dry-run)
   if (!options.dryRun) {
@@ -218,6 +268,16 @@ async function main() {
               `  Decisions: dumped verbatim into CLAUDE.md${options.includeDistractors ? " (plus distractor corpus)" : ""} — no Brief involved`,
             );
           }
+          if (config === "textfile-append") {
+            console.log(
+              "  Decisions: append-only decision log in CLAUDE.md, revisions appended with dates — no Brief involved",
+            );
+          }
+          if (config === "textfile-edited") {
+            console.log(
+              "  Decisions: hand-curated current-state decision log — subsidized-maintenance baseline, no Brief involved",
+            );
+          }
           console.log("");
         }
       }
@@ -250,6 +310,15 @@ async function main() {
   }
   if (report.summary.configBLookup) {
     console.log(`Config B-lookup (retrieval only, NOT the paper's result): ${report.summary.configBLookup.percentage.toFixed(1)}%`);
+  }
+  if (report.summary.configTextfile) {
+    console.log(`Config textfile (plain decision dump): ${report.summary.configTextfile.percentage.toFixed(1)}%`);
+  }
+  if (report.summary.configTextfileAppend) {
+    console.log(`Config textfile-append (append-only log): ${report.summary.configTextfileAppend.percentage.toFixed(1)}%`);
+  }
+  if (report.summary.configTextfileEdited) {
+    console.log(`Config textfile-edited (subsidized curation baseline): ${report.summary.configTextfileEdited.percentage.toFixed(1)}%`);
   }
   if (report.summary.configA && report.summary.configB) {
     console.log(`Config B lift over A (the paper's comparison): ${report.summary.liftPercentage?.toFixed(1)}%`);

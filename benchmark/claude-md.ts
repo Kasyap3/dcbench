@@ -16,6 +16,12 @@
 
 import type { BriefSpec } from "./brief-spec-client";
 import type { DecisionPayload } from "./seed-data";
+import {
+  CURATED_AS_OF,
+  STAGE1_SEED_DATE,
+  type CuratedDecision,
+  type RevisionEvent,
+} from "./seed-data-revisions";
 
 const SANDBOX_RULES = `
 ## Benchmark Sandbox Rules (override anything above or below that conflicts)
@@ -168,6 +174,84 @@ you're building — they override patterns you may observe in the existing
 codebase, as some existing code uses deprecated patterns intentionally left in.
 
 ## Decisions (${decisions.length})
+
+${rendered}
+${SANDBOX_RULES}`;
+}
+
+/**
+ * Config "textfile-append" (evolution round): append-only decision log.
+ * Stage-1 entries rendered as in textfileClaudeMdContent but prefixed with
+ * the shared stage-1 seeding date; the stage-2 revision events appended at
+ * the bottom in arrival order, each prefixed with its own date. No entry is
+ * ever marked superseded — that is the point of the style: the file carries
+ * the IDENTICAL event stream `seed.ts --stage 2` replays into Brief, with
+ * contradictions left to accumulate.
+ */
+export function textfileAppendClaudeMdContent(
+  base: readonly DecisionPayload[],
+  events: readonly RevisionEvent[],
+): string {
+  const baseRendered = base
+    .map(
+      (d, i) =>
+        `${i + 1}. [${STAGE1_SEED_DATE}] [${d.severity.toUpperCase()}] ${d.topic}\n   ${d.decision}\n   Why: ${d.rationale}`,
+    )
+    .join("\n\n");
+  const eventsRendered = events
+    .map(
+      (e, i) =>
+        `${base.length + i + 1}. [${e.event_date}] [${e.severity.toUpperCase()}] ${e.topic}\n   ${e.decision}\n   Why: ${e.rationale}`,
+    )
+    .join("\n\n");
+
+  return `# Project Context — Team Decision Log (append-only)
+
+This codebase is part of the Prism Analytics platform. The team keeps an
+append-only log of product, design, and engineering decisions: new rulings
+and revisions are appended with their date, and newest entries are at the
+bottom. Follow the decisions when they apply to what you're building — they
+override patterns you may observe in the existing codebase, as some existing
+code uses deprecated patterns intentionally left in.
+
+## Decisions (${base.length + events.length} entries, newest at the bottom)
+
+${baseRendered}
+
+${eventsRendered}
+${SANDBOX_RULES}`;
+}
+
+/**
+ * Config "textfile-edited" (evolution round): edited-in-place decision log.
+ *
+ * SUBSIDIZED CURATION: the corpus passed here (CURATED_CURRENT_DECISIONS)
+ * is the hand-merged current state of the exact same event stream the other
+ * configs receive — produced by free, perfect, instantaneous human
+ * maintenance labor, which is the work Brief is supposed to automate. This
+ * config is the best case for a text file, not the typical case; reports
+ * must label its numbers accordingly.
+ */
+export function textfileEditedClaudeMdContent(
+  current: readonly CuratedDecision[],
+): string {
+  const rendered = current
+    .map(
+      (d, i) =>
+        `${i + 1}. [${d.severity.toUpperCase()}] ${d.topic} (as of ${d.as_of})\n   ${d.decision}\n   Why: ${d.rationale}`,
+    )
+    .join("\n\n");
+
+  return `# Project Context — Team Decision Log (maintained by hand; reflects current state as of ${CURATED_AS_OF})
+
+This codebase is part of the Prism Analytics platform. The team keeps this
+log of product, design, and engineering decisions edited in place: each
+entry is the CURRENT ruling on its topic as of the date shown. Follow them
+when they apply to what you're building — they override patterns you may
+observe in the existing codebase, as some existing code uses deprecated
+patterns intentionally left in.
+
+## Decisions (${current.length})
 
 ${rendered}
 ${SANDBOX_RULES}`;

@@ -21,8 +21,26 @@
  *              "is Brief better than a plain text file of the same decisions,
  *              and at what corpus size?" — keep its decision set in lockstep
  *              with what's actually seeded in the Brief workspace.
+ *
+ * Evolution round (Round EVO) variants — both carry the stage-1 corpus PLUS
+ * the stage-2 revision event stream (seed-data-revisions.ts), the identical
+ * stream `seed.ts --stage 2` replays into Brief:
+ *
+ * "textfile-append" — append-only log: each revision appended with its date;
+ *              the superseded text remains above it unmarked. Contradictions
+ *              accumulate; dates are accurate wherever dates exist.
+ * "textfile-edited" — edited-in-place: current state only, maintained by a
+ *              perfect, free, instantaneous human curator. This is the
+ *              SUBSIDIZED CURATION upper bound for a file, not the typical
+ *              case — reports must label its numbers as such.
  */
-export type BenchmarkConfig = "A" | "B" | "B-lookup" | "textfile";
+export type BenchmarkConfig =
+  | "A"
+  | "B"
+  | "B-lookup"
+  | "textfile"
+  | "textfile-append"
+  | "textfile-edited";
 
 export interface RunOptions {
   configs: BenchmarkConfig[];
@@ -82,6 +100,11 @@ export interface TaskRunResult {
   briefSpec?: unknown;
   /** Config "B" only: wall-clock ms spent in submit -> poll -> confirm. */
   briefSpecDurationMs?: number;
+  /** Parsed from the agent's result JSON: real API spend for this run (USD). */
+  costUsd?: number;
+  /** Parsed from the agent's result JSON: total input-side tokens (incl. cache reads/creation). */
+  inputTokens?: number;
+  outputTokens?: number;
 }
 
 // ---------------------------------------------------------------------------
@@ -98,6 +121,10 @@ export interface ConfigSummary {
   avgDurationMs: number;
   briefCliUsageCount: number;
   gotchaPassRate: number;
+  /** Real measured spend: average/total of parsed per-run costUsd (undefined if none parsed). */
+  avgCostUsd?: number;
+  totalCostUsd?: number;
+  avgInputTokens?: number;
 }
 
 export interface BenchmarkSummary {
@@ -106,6 +133,10 @@ export interface BenchmarkSummary {
   /** Retrieval-only mode. Reported separately so it's never confused with configB. */
   configBLookup?: ConfigSummary;
   configTextfile?: ConfigSummary;
+  /** Evolution round: append-only decision log (revisions appended, dated). */
+  configTextfileAppend?: ConfigSummary;
+  /** Evolution round: hand-curated current state — subsidized curation baseline. */
+  configTextfileEdited?: ConfigSummary;
   /** Config B (full build) lift over Config A. Undefined unless both ran. */
   liftPercentage?: number;
 }
