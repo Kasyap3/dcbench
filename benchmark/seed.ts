@@ -78,6 +78,7 @@ const DRY_RUN = process.argv.includes('--dry-run');
 // (seed-data-distractors.ts) for retrieval-at-scale runs. Keep run.ts's
 // textfile --distractors flag in lockstep with whether you seeded these.
 const WITH_DISTRACTORS = process.argv.includes('--distractors');
+const WITH_XL = process.argv.includes('--xl');
 // --stage 1|2: which seeding stage to run (see header). Default 1.
 const STAGE = getArg('stage') || '1';
 if (STAGE !== '1' && STAGE !== '2') {
@@ -281,15 +282,15 @@ async function runVerify(): Promise<boolean> {
 
 async function seedDecisions(): Promise<{ counts: SeedCounts; entities: SnapshotDecision[] }> {
   console.log('\n── Decisions ──');
-  const corpus: DecisionPayload[] = WITH_DISTRACTORS
-    ? [...BENCHMARK_DECISIONS, ...(require('./seed-data-distractors') as { DISTRACTOR_DECISIONS: DecisionPayload[] }).DISTRACTOR_DECISIONS]
-    : [...BENCHMARK_DECISIONS];
+  const corpus: DecisionPayload[] = [...BENCHMARK_DECISIONS];
+  if (WITH_DISTRACTORS) corpus.push(...(require('./seed-data-distractors') as { DISTRACTOR_DECISIONS: DecisionPayload[] }).DISTRACTOR_DECISIONS);
+  if (WITH_XL) corpus.push(...(require('./seed-data-distractors-xl') as { DISTRACTOR_DECISIONS_XL: DecisionPayload[] }).DISTRACTOR_DECISIONS_XL);
   if (WITH_DISTRACTORS) console.log(`  (including ${corpus.length - BENCHMARK_DECISIONS.length} distractor decisions)`);
   const counts: SeedCounts = { created: 0, skipped: 0, failed: 0 };
   const entities: SnapshotDecision[] = [];
 
   // Load existing decisions for idempotency
-  const { decisions: existing } = await apiGet<{ decisions: Array<{ decision: string; id: string; topic: string }> }>('/decisions?limit=500');
+  const { decisions: existing } = await apiGet<{ decisions: Array<{ decision: string; id: string; topic: string }> }>('/decisions?limit=1000');
 
   for (const d of corpus) {
     try {
@@ -528,7 +529,7 @@ async function runStage2(): Promise<number> {
   const entities: SnapshotRevision[] = [];
 
   // Load existing decisions for idempotency (same mechanism as stage 1).
-  const { decisions: existing } = await apiGet<{ decisions: Array<{ decision: string; id: string; topic: string }> }>('/decisions?limit=500');
+  const { decisions: existing } = await apiGet<{ decisions: Array<{ decision: string; id: string; topic: string }> }>('/decisions?limit=1000');
 
   for (const { event, supersededId } of plan) {
     try {
@@ -581,7 +582,7 @@ async function runStage2(): Promise<number> {
   // (stripMarkdownForDecisions). Discrepancies are reportable findings for
   // the evolution round, not errors.
   try {
-    const { decisions: after } = await apiGet<{ decisions: Array<{ decision: string; id: string }> }>('/decisions?limit=500');
+    const { decisions: after } = await apiGet<{ decisions: Array<{ decision: string; id: string }> }>('/decisions?limit=1000');
     for (const ent of entities) {
       const stored = after?.find((d) => d.id === ent.id);
       if (stored && stored.decision !== ent.decision) {

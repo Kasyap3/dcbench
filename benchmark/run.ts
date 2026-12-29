@@ -153,6 +153,11 @@ function parseArgs(): RunOptions {
   // Brief-vs-textfile comparison is apples-to-oranges.
   const includeDistractors = args.includes("--distractors");
 
+  // --xl: additionally include the 360-decision XL distractor corpus
+  // (seed-data-distractors-xl.ts) — corpus-scale sweeps. Seed with the same
+  // flags you run with, or configs see mismatched corpora.
+  const includeXl = args.includes("--xl");
+
   // Brief API creds for Config B (full build). Falls back to env vars, same as seed.ts.
   const briefApiUrl = getArgValue(args, "--brief-api-url") || process.env.BRIEF_API_URL;
   const briefApiKey = getArgValue(args, "--brief-api-key") || process.env.BRIEF_API_KEY;
@@ -166,6 +171,7 @@ function parseArgs(): RunOptions {
     verbose,
     model,
     includeDistractors,
+    includeXl,
     briefApiUrl,
     briefApiKey,
   };

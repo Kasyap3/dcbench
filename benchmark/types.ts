@@ -53,6 +53,8 @@ export interface RunOptions {
   model: string;
   /** Include the synthetic distractor corpus (seed-data-distractors.ts) in textfile mode's dump. */
   includeDistractors: boolean;
+  /** Additionally include the 360-decision XL corpus (corpus-scale sweeps). */
+  includeXl: boolean;
   /** Required for "B" (not "B-lookup"): BRIEF_API_URL / BRIEF_API_KEY. */
   briefApiUrl?: string;
   briefApiKey?: string;

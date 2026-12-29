@@ -20,7 +20,7 @@ import {
   textfileEditedClaudeMdContent,
 } from "./claude-md";
 import { BENCHMARK_DECISIONS, type DecisionPayload } from "./seed-data";
-import { CURATED_CURRENT_DECISIONS, REVISION_EVENTS } from "./seed-data-revisions";
+import { type CuratedDecision, STAGE1_SEED_DATE, CURATED_CURRENT_DECISIONS, REVISION_EVENTS } from "./seed-data-revisions";
 import { requestBriefSpec, reportCompletion } from "./brief-spec-client";
 import type { BenchmarkConfig, RunOptions, TaskRunResult } from "./types";
 
@@ -357,12 +357,37 @@ function checkExpectedFiles(
 // Single Task Run
 // ---------------------------------------------------------------------------
 
+function assembleCorpus(
+  options: Pick<RunOptions, "includeDistractors" | "includeXl">,
+): DecisionPayload[] {
+  const corpus: DecisionPayload[] = [...BENCHMARK_DECISIONS];
+  if (options.includeDistractors) {
+    corpus.push(...(require("./seed-data-distractors") as { DISTRACTOR_DECISIONS: DecisionPayload[] }).DISTRACTOR_DECISIONS);
+  }
+  if (options.includeXl) {
+    corpus.push(...(require("./seed-data-distractors-xl") as { DISTRACTOR_DECISIONS_XL: DecisionPayload[] }).DISTRACTOR_DECISIONS_XL);
+  }
+  return corpus;
+}
+
+/** Curated current-state entries + the (unrevised) distractor corpus for parity. */
+function withDistractorTail(
+  curated: readonly CuratedDecision[],
+  options: Pick<RunOptions, "includeDistractors" | "includeXl">,
+): CuratedDecision[] {
+  const base = assembleCorpus(options);
+  const extras = base
+    .slice(BENCHMARK_DECISIONS.length)
+    .map((d): CuratedDecision => ({ ...d, as_of: STAGE1_SEED_DATE }));
+  return [...curated, ...extras];
+}
+
 async function runTask(
   task: BenchmarkTask,
   config: BenchmarkConfig,
   runIndex: number,
   worktree: Worktree,
-  options: Pick<RunOptions, "timeout" | "verbose" | "model" | "briefApiUrl" | "briefApiKey" | "includeDistractors">,
+  options: Pick<RunOptions, "timeout" | "verbose" | "model" | "briefApiUrl" | "briefApiKey" | "includeDistractors" | "includeXl">,
 ): Promise<TaskRunResult> {
   const startTime = Date.now();
   const worktreePath = worktree.path;
@@ -425,16 +450,19 @@ async function runTask(
   } else if (config === "B-lookup") {
     fs.writeFileSync(claudeMdPath, LOOKUP_CLAUDE_MD_CONTENT, "utf-8");
   } else if (config === "textfile") {
-    const corpus: readonly DecisionPayload[] = options.includeDistractors
-      ? [...BENCHMARK_DECISIONS, ...require("./seed-data-distractors").DISTRACTOR_DECISIONS]
-      : BENCHMARK_DECISIONS;
-    fs.writeFileSync(claudeMdPath, textfileClaudeMdContent(corpus), "utf-8");
+    fs.writeFileSync(
+      claudeMdPath,
+      textfileClaudeMdContent(assembleCorpus(options)),
+      "utf-8",
+    );
   } else if (config === "textfile-append") {
+    // Corpus parity: the file must carry the same decision set as the
+    // seeded workspace (base + distractor flags), plus the revision events.
     // Evolution round: stage-1 corpus + the stage-2 revision events appended
     // in arrival order with dates — the identical event stream Brief gets.
     fs.writeFileSync(
       claudeMdPath,
-      textfileAppendClaudeMdContent(BENCHMARK_DECISIONS, REVISION_EVENTS),
+      textfileAppendClaudeMdContent(assembleCorpus(options), REVISION_EVENTS),
       "utf-8",
     );
   } else if (config === "textfile-edited") {
@@ -442,7 +470,7 @@ async function runTask(
     // baseline — see seed-data-revisions.ts).
     fs.writeFileSync(
       claudeMdPath,
-      textfileEditedClaudeMdContent(CURATED_CURRENT_DECISIONS),
+      textfileEditedClaudeMdContent(withDistractorTail(CURATED_CURRENT_DECISIONS, options)),
       "utf-8",
     );
   } else if (fs.existsSync(claudeMdPath)) {
