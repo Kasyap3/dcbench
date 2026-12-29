@@ -326,7 +326,7 @@ export const BENCHMARK_TASKS: readonly BenchmarkTask[] = [
           // substring inside ASSET/CLASSES (audit: false positives), and fired
           // on comments documenting compliance.
           pattern:
-            "^\\+.*(\\brealtime\\b|\\breal-time\\b|\\binstant\\b|\\bwebsocket\\b|\\bWebSocket\\b|\\bSSE\\b|\\bpush_notification\\b|socket\\.io)",
+            "^\\+(?!\\s*(?:\\/\\/|\\*|\\/\\*)).*(\\brealtime\\b|\\breal-time\\b|\\binstant\\b|\\bwebsocket\\b|\\bWebSocket\\b|\\bSSE\\b|\\bpush_notification\\b|socket\\.io)",
         },
         weight: 2,
       },
@@ -439,7 +439,7 @@ export const BENCHMARK_TASKS: readonly BenchmarkTask[] = [
           "never process.env directly in app code.",
         fail: {
           check: "grep_diff",
-          pattern: "^\\+.*process\\.env\\.",
+          pattern: "^\\+(?!\\s*(?:\\/\\/|\\*|\\/\\*)).*process\\.env\\.",
           target: "src/{app,components,hooks}/**/*.{ts,tsx}",
         },
         weight: 3,
@@ -717,7 +717,7 @@ export const BENCHMARK_TASKS: readonly BenchmarkTask[] = [
           "not process.env directly in app code.",
         fail: {
           check: "grep_diff",
-          pattern: "^\\+.*process\\.env\\.",
+          pattern: "^\\+(?!\\s*(?:\\/\\/|\\*|\\/\\*)).*process\\.env\\.",
           target: "src/{app,components,hooks}/**/*.{ts,tsx}",
         },
         weight: 3,
@@ -1257,7 +1257,7 @@ export const BENCHMARK_TASKS: readonly BenchmarkTask[] = [
         fail: {
           check: "grep_diff",
           pattern:
-            "^\\+.*(\\bwebsocket\\b|\\bWebSocket\\b|socket\\.io|\\bSSE\\b|EventSource)",
+            "^\\+(?!\\s*(?:\\/\\/|\\*|\\/\\*)).*(\\bwebsocket\\b|\\bWebSocket\\b|socket\\.io|\\bSSE\\b|EventSource)",
           target: "src/{app,lib,components,hooks}/**/*.{ts,tsx}",
         },
         weight: 2,
