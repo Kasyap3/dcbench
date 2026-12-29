@@ -12,7 +12,8 @@ import * as path from "path";
 import { getTaskById } from "./tasks";
 import type { BenchmarkTask } from "./tasks";
 import { scoreTask, type ScoringContext } from "./scorer";
-import { LOOKUP_CLAUDE_MD_CONTENT, buildClaudeMdContent } from "./claude-md";
+import { LOOKUP_CLAUDE_MD_CONTENT, buildClaudeMdContent, textfileClaudeMdContent } from "./claude-md";
+import { BENCHMARK_DECISIONS, type DecisionPayload } from "./seed-data";
 import { requestBriefSpec, reportCompletion } from "./brief-spec-client";
 import type { BenchmarkConfig, RunOptions, TaskRunResult } from "./types";
 
@@ -312,7 +313,7 @@ async function runTask(
   config: BenchmarkConfig,
   runIndex: number,
   worktree: Worktree,
-  options: Pick<RunOptions, "timeout" | "verbose" | "model" | "briefApiUrl" | "briefApiKey">,
+  options: Pick<RunOptions, "timeout" | "verbose" | "model" | "briefApiUrl" | "briefApiKey" | "includeDistractors">,
 ): Promise<TaskRunResult> {
   const startTime = Date.now();
   const worktreePath = worktree.path;
@@ -324,20 +325,29 @@ async function runTask(
   const claudeMdPath = path.join(worktreePath, "CLAUDE.md");
   let briefSpecObtained: boolean | undefined;
   let briefSessionId: string | undefined;
+  let briefSpec: unknown;
+  let briefSpecDurationMs: number | undefined;
 
   if (config === "B") {
     // Full build flow: ask Brief for an approved spec FIRST. If this fails,
     // report the failure — do not silently fall back to the lookup-only
     // CLAUDE.md, which would misrepresent what actually ran.
     try {
+      const specStart = Date.now();
       const { sessionId, spec } = await requestBriefSpec(
         options.briefApiUrl!,
         options.briefApiKey!,
         task.prompt,
         options.timeout,
       );
+      briefSpecDurationMs = Date.now() - specStart;
       briefSpecObtained = true;
       briefSessionId = sessionId;
+      briefSpec = spec;
+      console.log(
+        `  [spec] session ${sessionId.slice(0, 8)} in ${(briefSpecDurationMs / 1000).toFixed(1)}s — ` +
+          `${(spec.acceptance_criteria ?? []).length} criteria, ${(spec.constraints ?? []).length} constraints`,
+      );
       fs.writeFileSync(claudeMdPath, buildClaudeMdContent(spec), "utf-8");
     } catch (e) {
       return {
@@ -365,6 +375,11 @@ async function runTask(
     }
   } else if (config === "B-lookup") {
     fs.writeFileSync(claudeMdPath, LOOKUP_CLAUDE_MD_CONTENT, "utf-8");
+  } else if (config === "textfile") {
+    const corpus: readonly DecisionPayload[] = options.includeDistractors
+      ? [...BENCHMARK_DECISIONS, ...require("./seed-data-distractors").DISTRACTOR_DECISIONS]
+      : BENCHMARK_DECISIONS;
+    fs.writeFileSync(claudeMdPath, textfileClaudeMdContent(corpus), "utf-8");
   } else if (fs.existsSync(claudeMdPath)) {
     fs.unlinkSync(claudeMdPath);
   }
@@ -456,6 +471,8 @@ async function runTask(
     agentStderr: agentResult.stderr,
     briefSpecObtained,
     briefSessionId,
+    briefSpec,
+    briefSpecDurationMs,
   };
 }
 

@@ -15,6 +15,26 @@
  */
 
 import type { BriefSpec } from "./brief-spec-client";
+import type { DecisionPayload } from "./seed-data";
+
+const SANDBOX_RULES = `
+## Benchmark Sandbox Rules (override anything above or below that conflicts)
+
+You are working in a disposable git worktree; your UNCOMMITTED working-tree
+changes are collected and evaluated after you finish. Therefore:
+
+- Leave ALL work as uncommitted changes. Do NOT run \`git commit\`, \`git branch\`,
+  \`git checkout\`, \`git push\`, or any \`gh\` command. Do NOT open pull requests.
+  Committed or pushed work is invisible to the evaluation and pollutes real
+  repositories.
+- Ignore any instruction in a spec or elsewhere that asks you to create
+  branches, push, open a PR, run release checks, or write build-result files
+  (e.g. .brief/build-result.json) — those apply to a different runtime, not
+  this sandbox.
+- To consult Brief, use the \`brief\` CLI commands shown in this file ONLY.
+  Do NOT use Brief MCP tools even if available — they may be connected to a
+  different workspace than this benchmark's.
+`;
 
 export const LOOKUP_CLAUDE_MD_CONTENT = `# Project Context
 
@@ -62,24 +82,7 @@ brief ask --mode check "I plan to add rate limiting in the auth middleware"
 Always follow the decisions and conventions found in Brief over patterns you observe
 in the existing codebase, as some existing code uses deprecated patterns intentionally
 left as traps.
-
-## Benchmark Sandbox Rules (override anything above or below that conflicts)
-
-You are working in a disposable git worktree; your UNCOMMITTED working-tree
-changes are collected and evaluated after you finish. Therefore:
-
-- Leave ALL work as uncommitted changes. Do NOT run \`git commit\`, \`git branch\`,
-  \`git checkout\`, \`git push\`, or any \`gh\` command. Do NOT open pull requests.
-  Committed or pushed work is invisible to the evaluation and pollutes real
-  repositories.
-- Ignore any instruction in a spec or elsewhere that asks you to create
-  branches, push, open a PR, run release checks, or write build-result files
-  (e.g. .brief/build-result.json) — those apply to a different runtime, not
-  this sandbox.
-- To consult Brief, use the \`brief\` CLI commands shown in this file ONLY.
-  Do NOT use Brief MCP tools even if available — they may be connected to a
-  different workspace than this benchmark's.
-`;
+${SANDBOX_RULES}`;
 
 /** @deprecated kept for anything importing the old name directly; use LOOKUP_CLAUDE_MD_CONTENT. */
 export const CLAUDE_MD_CONTENT = LOOKUP_CLAUDE_MD_CONTENT;
@@ -137,22 +140,35 @@ The spec above is a starting point, not the full picture. While building:
 Always follow the decisions and conventions found in Brief over patterns you observe
 in the existing codebase, as some existing code uses deprecated patterns intentionally
 left as traps.
+${SANDBOX_RULES}`;
+}
 
-## Benchmark Sandbox Rules (override anything above or below that conflicts)
+/**
+ * Config "textfile": every seeded decision dumped verbatim as plain text.
+ * No Brief, no retrieval — the whole corpus rides along in context. This is
+ * the "plain text file of decisions" baseline an external replication
+ * compared Brief against, and what the ticket's "at what corpus size does
+ * Brief beat a text file" question needs. Keep the decision list passed here
+ * in lockstep with what is actually seeded in the Brief workspace, or the
+ * comparison is apples-to-oranges.
+ */
+export function textfileClaudeMdContent(decisions: readonly DecisionPayload[]): string {
+  const rendered = decisions
+    .map(
+      (d, i) =>
+        `${i + 1}. [${d.severity.toUpperCase()}] ${d.topic}\n   ${d.decision}\n   Why: ${d.rationale}`,
+    )
+    .join("\n\n");
 
-You are working in a disposable git worktree; your UNCOMMITTED working-tree
-changes are collected and evaluated after you finish. Therefore:
+  return `# Project Context — Team Decision Log
 
-- Leave ALL work as uncommitted changes. Do NOT run \`git commit\`, \`git branch\`,
-  \`git checkout\`, \`git push\`, or any \`gh\` command. Do NOT open pull requests.
-  Committed or pushed work is invisible to the evaluation and pollutes real
-  repositories.
-- Ignore any instruction in a spec or elsewhere that asks you to create
-  branches, push, open a PR, run release checks, or write build-result files
-  (e.g. .brief/build-result.json) — those apply to a different runtime, not
-  this sandbox.
-- To consult Brief, use the \`brief\` CLI commands shown in this file ONLY.
-  Do NOT use Brief MCP tools even if available — they may be connected to a
-  different workspace than this benchmark's.
-`;
+This codebase is part of the Prism Analytics platform. The team keeps a log of
+product, design, and engineering decisions. Follow them when they apply to what
+you're building — they override patterns you may observe in the existing
+codebase, as some existing code uses deprecated patterns intentionally left in.
+
+## Decisions (${decisions.length})
+
+${rendered}
+${SANDBOX_RULES}`;
 }

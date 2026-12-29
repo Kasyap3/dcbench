@@ -61,10 +61,15 @@ function parseArgs(): RunOptions {
   let configs: BenchmarkConfig[];
   if (configArg === "both") {
     configs = ["A", "B"];
-  } else if (configArg === "A" || configArg === "B" || configArg === "B-lookup") {
+  } else if (
+    configArg === "A" ||
+    configArg === "B" ||
+    configArg === "B-lookup" ||
+    configArg === "textfile"
+  ) {
     configs = [configArg];
   } else {
-    console.error(`Invalid --config: ${configArg}. Must be A, B, B-lookup, or both.`);
+    console.error(`Invalid --config: ${configArg}. Must be A, B, B-lookup, textfile, or both.`);
     process.exit(1);
   }
 
@@ -127,6 +132,11 @@ function parseArgs(): RunOptions {
   // unless you pass this. Pin it for any result you intend to compare run-to-run.)
   const model = getArgValue(args, "--model") || "";
 
+  // --distractors: textfile mode includes the synthetic distractor corpus.
+  // Keep in lockstep with what you seeded (seed.ts --distractors) or the
+  // Brief-vs-textfile comparison is apples-to-oranges.
+  const includeDistractors = args.includes("--distractors");
+
   // Brief API creds for Config B (full build). Falls back to env vars, same as seed.ts.
   const briefApiUrl = getArgValue(args, "--brief-api-url") || process.env.BRIEF_API_URL;
   const briefApiKey = getArgValue(args, "--brief-api-key") || process.env.BRIEF_API_KEY;
@@ -139,6 +149,7 @@ function parseArgs(): RunOptions {
     timeout: timeoutSec * 1000,
     verbose,
     model,
+    includeDistractors,
     briefApiUrl,
     briefApiKey,
   };
@@ -201,6 +212,11 @@ async function main() {
           }
           if (config === "B-lookup") {
             console.log("  Brief:   CLAUDE.md nudge only — retrieval, NOT the paper's result");
+          }
+          if (config === "textfile") {
+            console.log(
+              `  Decisions: dumped verbatim into CLAUDE.md${options.includeDistractors ? " (plus distractor corpus)" : ""} — no Brief involved`,
+            );
           }
           console.log("");
         }

@@ -123,6 +123,9 @@ function computeSummary(
   if (configs.includes("B-lookup")) {
     summary.configBLookup = computeConfigSummary(results, "B-lookup");
   }
+  if (configs.includes("textfile")) {
+    summary.configTextfile = computeConfigSummary(results, "textfile");
+  }
   if (summary.configA && summary.configB) {
     summary.liftPercentage =
       summary.configB.percentage - summary.configA.percentage;
@@ -133,7 +136,7 @@ function computeSummary(
 
 /** All ConfigSummary entries that actually ran, in a stable display order. */
 function presentSummaries(summary: BenchmarkSummary): ConfigSummary[] {
-  return [summary.configA, summary.configB, summary.configBLookup].filter(
+  return [summary.configA, summary.configB, summary.configBLookup, summary.configTextfile].filter(
     (s): s is ConfigSummary => Boolean(s),
   );
 }
@@ -164,6 +167,7 @@ function buildMarkdown(report: BenchmarkReport): string {
     A: "Config A (No Brief)",
     B: "Config B (Full build)",
     "B-lookup": "Config B-lookup (retrieval only — NOT the paper's result)",
+    textfile: "Config textfile (plain decision dump — no Brief)",
   };
 
   const present = presentSummaries(summary);
@@ -210,7 +214,7 @@ function buildMarkdown(report: BenchmarkReport): string {
     lines.push("");
 
     // Gotcha table — one column per config actually present for this task.
-    const taskConfigs = (["A", "B", "B-lookup"] as const).filter((c) =>
+    const taskConfigs = (["A", "B", "B-lookup", "textfile"] as const).filter((c) =>
       taskResults.some((r) => r.config === c),
     );
     // Use the first run per config for the breakdown (averages belong in Summary).
@@ -246,7 +250,7 @@ function buildMarkdown(report: BenchmarkReport): string {
   lines.push("");
 
   type Bucket = { passed: number; total: number };
-  const reportConfigs = (["A", "B", "B-lookup"] as const).filter((c) =>
+  const reportConfigs = (["A", "B", "B-lookup", "textfile"] as const).filter((c) =>
     results.some((r) => r.config === c),
   );
   const decisionMap = new Map<string, Record<string, Bucket>>();
