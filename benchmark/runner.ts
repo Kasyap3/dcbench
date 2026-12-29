@@ -121,7 +121,13 @@ export function destroyWorktree(worktreePath: string, repoPath: string): void {
 }
 
 function resetWorktree(worktreePath: string): void {
-  execSync(`git -C "${worktreePath}" checkout .`, {
+  // `git reset --hard` (not `git checkout .`) because a previous task run may
+  // have staged new files via `git add -A` (see runTask's diff capture below)
+  // without committing them — `checkout .` only restores tracked file
+  // CONTENT, it doesn't unstage newly-added files, so they'd leak into the
+  // next task's "expected files" / diff checks. `reset --hard HEAD` resets
+  // both the index and the working tree.
+  execSync(`git -C "${worktreePath}" reset --hard HEAD`, {
     encoding: "utf-8",
     stdio: "pipe",
   });
@@ -340,15 +346,29 @@ async function runTask(
   const agentResult = await spawnAgent(task.prompt, worktreePath, options);
 
   // 4. Capture diffs
+  //
+  // BUG FOUND VIA LIVE TESTING: plain `git diff` / `git diff --name-only`
+  // silently ignore untracked files — a brand-new file an agent creates
+  // (e.g. a new API route) produces NO diff output at all, not even an
+  // acknowledgment it exists, until it's staged. Every `grep_diff` gotcha
+  // check for a task whose correct solution is a new file was therefore
+  // scoring against an empty diff regardless of what the agent actually
+  // wrote. `git add -A` stages everything (new + modified) so `--cached`
+  // sees it; `resetWorktree()` above now uses `git reset --hard HEAD`
+  // specifically so this staging never leaks into the next task.
   let diff = "";
   let diffFileList: string[] = [];
   try {
-    diff = execSync(`git -C "${worktreePath}" diff`, {
+    execSync(`git -C "${worktreePath}" add -A`, {
+      encoding: "utf-8",
+      stdio: "pipe",
+    });
+    diff = execSync(`git -C "${worktreePath}" diff --cached`, {
       encoding: "utf-8",
       maxBuffer: 10 * 1024 * 1024,
       stdio: "pipe",
     });
-    const nameOnly = execSync(`git -C "${worktreePath}" diff --name-only`, {
+    const nameOnly = execSync(`git -C "${worktreePath}" diff --cached --name-only`, {
       encoding: "utf-8",
       stdio: "pipe",
     });
