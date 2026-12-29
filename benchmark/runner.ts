@@ -227,6 +227,17 @@ function spawnAgent(
 // Brief CLI Detection
 // ---------------------------------------------------------------------------
 
+/**
+ * HONESTY CAVEAT (found via live-run audit): with `--output-format json`,
+ * the agent's stdout is ONLY the final result JSON — there is no tool-call
+ * transcript in it at all. So this regex can only detect a brief command
+ * if the agent happens to MENTION one in its final summary text. A "false"
+ * here does NOT mean the agent never ran `brief ask`/`brief decisions
+ * search` — it means the final summary didn't mention it. Reliable
+ * detection would require `--output-format stream-json` (full event
+ * stream) or reading the session transcript; left as a documented
+ * limitation since this signal is informational and never scored.
+ */
 function detectBriefUsage(stdout: string, stderr: string): boolean {
   const combined = stdout + stderr;
   const briefPatterns = [
@@ -484,7 +495,10 @@ export async function runBenchmark(
               console.log("  WARNING: No changes produced");
             if (result.error) console.log(`  WARNING: ${result.error}`);
             if ((config === "B" || config === "B-lookup") && !result.briefCliInvoked)
-              console.log("  WARNING: Brief CLI not detected in agent output");
+              console.log(
+                "  NOTE: Brief CLI not mentioned in the agent's final summary " +
+                  "(with --output-format json this does NOT prove it wasn't used — see detectBriefUsage)",
+              );
           } catch (e) {
             console.error(
               `  ERROR: ${e instanceof Error ? e.message : String(e)}`,
