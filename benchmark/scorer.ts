@@ -29,7 +29,7 @@ export interface ScoringContext {
 /**
  * grep_diff: Apply regex against raw diff lines.
  * Task patterns include `^\+` anchors so we test against raw lines directly.
- * When `target` is specified, scope the diff via `git diff -- <target>`.
+ * When `target` is specified, scope the diff via `git diff --cached -- <target>`.
  */
 function evaluateGrepDiff(
   pattern: string,
@@ -40,7 +40,14 @@ function evaluateGrepDiff(
 
   if (target) {
     try {
-      diffText = execSync(`git diff -- "${target}"`, {
+      // `--cached`: runner.ts stages everything (`git add -A`) before scoring
+      // so new/untracked files are visible to the untargeted diff. This
+      // targeted re-query must use the SAME staged comparison, or it falls
+      // back to comparing the (already-staged, hence identical) working
+      // tree against the index and sees nothing — found live: this was
+      // silently zeroing every gotcha that specifies a `target`, which is
+      // most of them, even after the untargeted-diff bug was fixed.
+      diffText = execSync(`git diff --cached -- "${target}"`, {
         cwd: context.worktreePath,
         encoding: "utf-8",
         maxBuffer: 10 * 1024 * 1024,
