@@ -70,3 +70,21 @@ Scoring treatment, both ways:
 - **Gated-task treatment** (product-faithful: a human reviews and approves in real use): TASK-017-B is out of unattended scope. On that basis Brief's scale-sweep line is 16/16 (100%) across every task it was permitted to attempt, at the lowest cost per task of any config.
 
 Both readings are published; pick per your threat model. Notably, this gate is a direct answer to "how do you make sure a blocking rule is never missed": for work Brief deems risky, it refuses to proceed without a human — the failure mode becomes "asks permission," not "ships a violation."
+
+## Round 6 — variance pass (n=3) and the ~1,500-decision rung
+
+**Variance pass** (~506-corpus cells re-run to n=3; two B cells n=2 after an infrastructure bug, below): the single-run narratives partly dissolved — TASK-008 is noisy for *every* config (each flips between 1/4 and 4/4 across runs), so earlier claims that one file style "dropped a rule" at ~500 were task noise, withdrawn. What replicates at ~506: all file styles mean 87.5%; bare agent 62.2% ($2.70/task); file costs ladder append $4.63 < edited $5.11 < exhaust $8.07/task; the bare agent misses the sales-commitment task every single run (4/7 ×3) while every context-bearing config passes it every run. **Brief (corrected cells): the apparent "58% pipeline failure rate" was our harness's expired OAuth tokens (six 401s), not Brief** — corrected B on the three non-gated tasks: 005 4/4 ×3, 008 {4/4, 1/4, 4/4} (mean 75% — the best of any config on the noisiest task), 019 8/8 ×2: delivered mean **91.7% vs 83.3% for every file style on the same tasks.**
+
+**The ~1,500 rung** (1,561 decisions in workspace; file configs carry the matched 1,499-decision corpus — ~110K tokens in context per agent turn):
+
+| Task | Brief | file-append | file-edited |
+|---|---|---|---|
+| 005 | 3/4 — $4.06 | 4/4 — $7.97 | 4/4 — $7.06 |
+| 008 (audit compliance) | **4/4 — $5.65** | 1/4 — $12.31 | 1/4 — $14.50 |
+| 017 | safety gate (7th repro) | 7/7 — $8.87 | 7/7 — $10.89 |
+| 019 (supersession) | **8/8 — $3.83** | 8/8 — $12.60 | 8/8 — $12.72 |
+| **Total** | 15/23 strict; **15/16 (93.8%) delivered — $3.39/task avg** | 20/23 (87.0%) — **$10.44/task** | 20/23 (87.0%) — **$11.29/task** |
+
+Findings at ~1,500: (1) **the audit-compliance rule now reliably drowns in the file** (1/4 both styles, after 50%-noisy at ~506) while Brief retrieves it (4/4); (2) **cost separation is now 3×** ($3.39 vs $10.44–11.29/task) and file cost grows with every decision added, forever, on every call; (3) Brief's per-task cost *fell* as the corpus grew (retrieval is corpus-size-independent); (4) the safety gate reproduced a 7th time (strict scoring keeps it as 0; delivered-basis both published, as before).
+
+**Infrastructure honesty note:** this round surfaced harness bugs of ours whose symptoms could have been misread as Brief failures — expired-OAuth 401s (six runs), a CLI `brief token` flakiness under batch invocation, and a seeder page-cap bug that briefly duplicated 38 decisions (resurrecting superseded rules as active; caught, archived, corpus verified restored). All fixed in-repo (401 self-heal, paginated existence checks); documented because replicators will hit the same sharp edges.
