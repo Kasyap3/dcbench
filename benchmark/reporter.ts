@@ -25,9 +25,15 @@ export function generateReport(
   options: RunOptions,
 ): BenchmarkReport {
   const summary = computeSummary(results, options.configs);
+  // Never serialize credentials: options.briefApiKey would otherwise land
+  // verbatim in every results JSON on disk.
+  const safeOptions: RunOptions = {
+    ...options,
+    briefApiKey: options.briefApiKey ? "[redacted]" : undefined,
+  };
   return {
     timestamp: new Date().toISOString(),
-    options,
+    options: safeOptions,
     results,
     summary,
   };
