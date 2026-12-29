@@ -78,7 +78,7 @@ async function seed() {
     });
   }
 
-  // Create notifications (digest-batched, per ADR-007)
+  // Create notifications
   const batchId = nanoid();
   await db.insert(schema.notifications).values([
     {

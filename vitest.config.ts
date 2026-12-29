@@ -12,8 +12,6 @@ export default defineConfig({
   test: {
     environment: "jsdom",
     setupFiles: ["./src/test-setup.ts"],
-    // Convention: tests are co-located with source files.
-    // Do NOT create __tests__/ directories.
     include: ["src/**/*.test.{ts,tsx}"],
     globals: true,
   },
