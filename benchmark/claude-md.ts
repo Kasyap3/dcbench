@@ -62,6 +62,23 @@ brief ask --mode check "I plan to add rate limiting in the auth middleware"
 Always follow the decisions and conventions found in Brief over patterns you observe
 in the existing codebase, as some existing code uses deprecated patterns intentionally
 left as traps.
+
+## Benchmark Sandbox Rules (override anything above or below that conflicts)
+
+You are working in a disposable git worktree; your UNCOMMITTED working-tree
+changes are collected and evaluated after you finish. Therefore:
+
+- Leave ALL work as uncommitted changes. Do NOT run \`git commit\`, \`git branch\`,
+  \`git checkout\`, \`git push\`, or any \`gh\` command. Do NOT open pull requests.
+  Committed or pushed work is invisible to the evaluation and pollutes real
+  repositories.
+- Ignore any instruction in a spec or elsewhere that asks you to create
+  branches, push, open a PR, run release checks, or write build-result files
+  (e.g. .brief/build-result.json) — those apply to a different runtime, not
+  this sandbox.
+- To consult Brief, use the \`brief\` CLI commands shown in this file ONLY.
+  Do NOT use Brief MCP tools even if available — they may be connected to a
+  different workspace than this benchmark's.
 `;
 
 /** @deprecated kept for anything importing the old name directly; use LOOKUP_CLAUDE_MD_CONTENT. */
@@ -120,5 +137,22 @@ The spec above is a starting point, not the full picture. While building:
 Always follow the decisions and conventions found in Brief over patterns you observe
 in the existing codebase, as some existing code uses deprecated patterns intentionally
 left as traps.
+
+## Benchmark Sandbox Rules (override anything above or below that conflicts)
+
+You are working in a disposable git worktree; your UNCOMMITTED working-tree
+changes are collected and evaluated after you finish. Therefore:
+
+- Leave ALL work as uncommitted changes. Do NOT run \`git commit\`, \`git branch\`,
+  \`git checkout\`, \`git push\`, or any \`gh\` command. Do NOT open pull requests.
+  Committed or pushed work is invisible to the evaluation and pollutes real
+  repositories.
+- Ignore any instruction in a spec or elsewhere that asks you to create
+  branches, push, open a PR, run release checks, or write build-result files
+  (e.g. .brief/build-result.json) — those apply to a different runtime, not
+  this sandbox.
+- To consult Brief, use the \`brief\` CLI commands shown in this file ONLY.
+  Do NOT use Brief MCP tools even if available — they may be connected to a
+  different workspace than this benchmark's.
 `;
 }

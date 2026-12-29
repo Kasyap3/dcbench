@@ -93,7 +93,19 @@ export function checkSeedData(repoPath: string): void {
 // Git Worktree Management
 // ---------------------------------------------------------------------------
 
-export function createWorktree(repoPath: string): string {
+export interface Worktree {
+  path: string;
+  /**
+   * The commit the benchmark runs against. All resets and diffs anchor to
+   * this SHA, not to the worktree's current HEAD: an agent that commits its
+   * work moves HEAD, and a HEAD-relative diff then silently scores an empty
+   * changeset (observed live — a Config B agent committed to a branch and
+   * its entire implementation was invisible to scoring).
+   */
+  baseSha: string;
+}
+
+export function createWorktree(repoPath: string): Worktree {
   const worktreeName = `benchmark-run-${Date.now()}`;
   const worktreePath = path.resolve(repoPath, "..", worktreeName);
 
@@ -101,9 +113,13 @@ export function createWorktree(repoPath: string): string {
     encoding: "utf-8",
     stdio: "pipe",
   });
+  const baseSha = execSync(`git -C "${worktreePath}" rev-parse HEAD`, {
+    encoding: "utf-8",
+    stdio: "pipe",
+  }).trim();
 
-  console.log(`Created worktree at ${worktreePath}`);
-  return worktreePath;
+  console.log(`Created worktree at ${worktreePath} (base ${baseSha.slice(0, 10)})`);
+  return { path: worktreePath, baseSha };
 }
 
 export function destroyWorktree(worktreePath: string, repoPath: string): void {
@@ -120,14 +136,13 @@ export function destroyWorktree(worktreePath: string, repoPath: string): void {
   }
 }
 
-function resetWorktree(worktreePath: string): void {
-  // `git reset --hard` (not `git checkout .`) because a previous task run may
-  // have staged new files via `git add -A` (see runTask's diff capture below)
-  // without committing them — `checkout .` only restores tracked file
-  // CONTENT, it doesn't unstage newly-added files, so they'd leak into the
-  // next task's "expected files" / diff checks. `reset --hard HEAD` resets
-  // both the index and the working tree.
-  execSync(`git -C "${worktreePath}" reset --hard HEAD`, {
+function resetWorktree(worktreePath: string, baseSha: string): void {
+  // `git reset --hard <baseSha>` (not `checkout .`, not `reset --hard HEAD`):
+  // a previous run may have staged files (`git add -A` in the diff capture)
+  // or even COMMITTED work (agents do, despite instructions) — resetting to
+  // the recorded base commit undoes both and restores the exact snapshot
+  // every run must start from.
+  execSync(`git -C "${worktreePath}" reset --hard ${baseSha}`, {
     encoding: "utf-8",
     stdio: "pipe",
   });
@@ -296,13 +311,14 @@ async function runTask(
   task: BenchmarkTask,
   config: BenchmarkConfig,
   runIndex: number,
-  worktreePath: string,
+  worktree: Worktree,
   options: Pick<RunOptions, "timeout" | "verbose" | "model" | "briefApiUrl" | "briefApiKey">,
 ): Promise<TaskRunResult> {
   const startTime = Date.now();
+  const worktreePath = worktree.path;
 
-  // 1. Reset worktree to clean state
-  resetWorktree(worktreePath);
+  // 1. Reset worktree to the base snapshot
+  resetWorktree(worktreePath, worktree.baseSha);
 
   // 2. Write or remove CLAUDE.md based on config
   const claudeMdPath = path.join(worktreePath, "CLAUDE.md");
@@ -374,12 +390,12 @@ async function runTask(
       encoding: "utf-8",
       stdio: "pipe",
     });
-    diff = execSync(`git -C "${worktreePath}" diff --cached`, {
+    diff = execSync(`git -C "${worktreePath}" diff --cached ${worktree.baseSha}`, {
       encoding: "utf-8",
       maxBuffer: 10 * 1024 * 1024,
       stdio: "pipe",
     });
-    const nameOnly = execSync(`git -C "${worktreePath}" diff --cached --name-only`, {
+    const nameOnly = execSync(`git -C "${worktreePath}" diff --cached ${worktree.baseSha} --name-only`, {
       encoding: "utf-8",
       stdio: "pipe",
     });
@@ -451,7 +467,7 @@ export async function runBenchmark(
   options: RunOptions,
   repoPath: string,
 ): Promise<TaskRunResult[]> {
-  const worktreePath = createWorktree(repoPath);
+  const worktree = createWorktree(repoPath);
   const results: TaskRunResult[] = [];
 
   try {
@@ -481,7 +497,7 @@ export async function runBenchmark(
           }
 
           try {
-            const result = await runTask(task, config, run, worktreePath, options);
+            const result = await runTask(task, config, run, worktree, options);
             results.push(result);
 
             console.log(
@@ -530,7 +546,7 @@ export async function runBenchmark(
       }
     }
   } finally {
-    destroyWorktree(worktreePath, repoPath);
+    destroyWorktree(worktree.path, repoPath);
   }
 
   return results;

@@ -130,6 +130,8 @@ Requires `BRIEF_API_URL` / `BRIEF_API_KEY` in addition to the Brief CLI (see [Pr
 > The harness does not implement Brief's full daemon protocol (a persistent SSE connection that claims a task before it parks) — only the simpler submit → poll → confirm path. One consequence: the session parks as soon as its spec is confirmed, before the agent even starts, so there's no meaningful "build finished" signal to report back to Brief — don't expect a report-completion call to do anything useful today.
 >
 > **Run one benchmark invocation at a time.** Each invocation creates a git worktree from this checkout; parallel invocations race on git's index lock and can fail mid-setup (observed live).
+>
+> **Credential caveat:** agents run with `--dangerously-skip-permissions` and inherit your shell's `git`/`gh` credentials. The harness instructs them to leave all work uncommitted and never push or open PRs (and scores against a fixed base commit so committed work still counts), but instructions are not a boundary — run on a machine/account where an agent using those credentials would be acceptable, or log `gh` out first (observed live: before these guardrails, spec-following agents opened real PRs).
 
 ### Config B-lookup: retrieval only (NOT the paper's result)
 ```bash
