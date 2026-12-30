@@ -104,6 +104,31 @@ export function buildClaudeMdContent(spec: BriefSpec): string {
     .map((c) => `- ${c}`)
     .join("\n") || "- (none listed)";
 
+  // Fidelity: render EVERYTHING the planner returned, not a hand-picked
+  // subset. The internal review caught a case where the spec carried a
+  // "check the deletion policy" hint that this template dropped — the agent
+  // never saw the planner's own warning. Known structured fields get their
+  // own sections; any remaining fields (hints, notes, open questions —
+  // whatever the API adds) are passed through verbatim below.
+  const outOfScope = (spec.scope?.files_out_of_scope ?? [])
+    .map((f) => `- ${f}`)
+    .join("\n");
+  const patterns = (spec.scope?.patterns_to_follow ?? [])
+    .map((p) => `- ${p}`)
+    .join("\n");
+  const RENDERED_KEYS = new Set([
+    "task_id", "intent", "acceptance_criteria", "scope", "branch", "constraints", "budget",
+  ]);
+  const extraSections = Object.entries(spec as unknown as Record<string, unknown>)
+    .filter(([k, v]) => !RENDERED_KEYS.has(k) && v != null)
+    .map(([k, v]) => {
+      const body = Array.isArray(v)
+        ? v.map((item) => `- ${typeof item === "string" ? item : JSON.stringify(item)}`).join("\n")
+        : typeof v === "string" ? v : JSON.stringify(v, null, 2);
+      return `## Planner Guidance: ${k.replace(/_/g, " ")}\n\n${body}`;
+    })
+    .join("\n\n");
+
   return `# Project Context — Approved Build Spec
 
 This codebase is part of the Prism Analytics platform. Brief has already reviewed
@@ -124,7 +149,7 @@ ${filesInScope}
 ## Constraints
 
 ${constraints}
-
+${outOfScope ? `\n## Files OUT of Scope\n\n${outOfScope}\n` : ""}${patterns ? `\n## Patterns To Follow\n\n${patterns}\n` : ""}${extraSections ? `\n${extraSections}\n` : ""}
 ## Before You Finish
 
 Go back through every item in "Acceptance Criteria" and every item in "Constraints"

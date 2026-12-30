@@ -38,6 +38,8 @@ Reports land in `benchmark/results/` (gitignored) as JSON + markdown, with per-c
 - **`brief init` codebase-pack upload may 403** depending on workspace policy; Config B then runs with code-blind specs (ours did — documented; it handicaps B, not the files).
 - Expect `stage 2` to warn if you re-run stage-1 seeding afterwards (snapshot version resets); the server-side supersessions persist regardless.
 - Agents run with `--dangerously-skip-permissions` under sandbox rules baked into their CLAUDE.md (no commits/pushes/PRs, Brief via CLI only) and are scored against a recorded base SHA — but **instructions are not a boundary**: use a machine/account where that's acceptable.
+- **Naming**: this repo's "Config B" obtains the spec via Brief's HTTP agent workflow (`/agent/submit` → `confirm-spec`) — mechanically the paper's *Config C* pathway. The paper's original Config B used the daemon, which this harness does not run. Results here measure the HTTP-spec pathway.
+- **Spec fidelity (2026-12-30)**: before this date the Config B template rendered only intent/criteria/in-scope-files/constraints and **dropped other planner output** (out-of-scope files, patterns-to-follow, free-form hints) — in one reviewed run the planner's own "check the deletion policy" hint never reached the agent. The template now passes every spec field through. Rounds published before this date predate the fix (it can only have *under*-served Config B).
 
 ## 3. What a fair replication must keep fixed
 
