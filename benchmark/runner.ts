@@ -118,21 +118,34 @@ export function createWorktree(repoPath: string): Worktree {
   const worktreeName = `benchmark-run-${Date.now()}`;
   const worktreePath = path.resolve(repoPath, "..", worktreeName);
 
-  execSync(`git -C "${repoPath}" worktree add "${worktreePath}" HEAD --detach`, {
-    encoding: "utf-8",
-    stdio: "pipe",
-  });
-  const baseSha = execSync(`git -C "${worktreePath}" rev-parse HEAD`, {
+  // Contamination guard, second iteration. The first version deleted
+  // benchmark/ from a `git worktree add` checkout — which failed two ways
+  // (both caught in internal review): resetWorktree's `git reset --hard`
+  // RESTORED the folder before the agent started, and even without that,
+  // `git show HEAD:benchmark/tasks.ts` printed the grader from shared
+  // history. The agent therefore gets a FRESH repository whose single
+  // commit is the base snapshot with benchmark/ already absent: nothing to
+  // restore, no history to read. assertUncontaminated() enforces both
+  // properties on every run.
+  const srcSha = execSync(`git -C "${repoPath}" rev-parse HEAD`, {
     encoding: "utf-8",
     stdio: "pipe",
   }).trim();
-
-  // Contamination guard (internal review finding): the checkout used to
-  // include benchmark/ — i.e. the grader's regexes, task rubrics, and the
-  // published reference results. An agent could read the answer key. Strip
-  // it from the worktree; scoring never reads these from the worktree, and
-  // expectedFiles/grep targets all live under src/.
+  fs.mkdirSync(worktreePath, { recursive: true });
+  execSync(
+    `git -C "${repoPath}" archive ${srcSha} | tar -x -C "${worktreePath}"`,
+    { encoding: "utf-8", stdio: "pipe" },
+  );
   fs.rmSync(path.join(worktreePath, "benchmark"), { recursive: true, force: true });
+
+  const g = (cmd: string) =>
+    execSync(`git -C "${worktreePath}" ${cmd}`, { encoding: "utf-8", stdio: "pipe" });
+  g("init -q");
+  g("config user.email benchmark@localhost");
+  g("config user.name benchmark-harness");
+  g("add -A");
+  g(`commit -q -m "base snapshot (${srcSha.slice(0, 10)}, grader excluded)"`);
+  const baseSha = g("rev-parse HEAD").trim();
 
   // Share the main checkout's node_modules: agents were wasting turns on
   // npm install, and functional checks need a runnable app.
@@ -141,20 +154,42 @@ export function createWorktree(repoPath: string): Worktree {
     fs.symlinkSync(path.join(repoPath, "node_modules"), nm, "dir");
   }
 
-  console.log(`Created worktree at ${worktreePath} (base ${baseSha.slice(0, 10)})`);
+  assertUncontaminated(worktreePath);
+  console.log(`Created agent repo at ${worktreePath} (base ${baseSha.slice(0, 10)}, from ${srcSha.slice(0, 10)})`);
   return { path: worktreePath, baseSha };
 }
 
-export function destroyWorktree(worktreePath: string, repoPath: string): void {
+/**
+ * Verify, from inside the agent's folder, that the grader is unreachable:
+ * (a) benchmark/ absent from the working tree, (b) absent from every commit
+ * of the repo's entire history. Throws — a contaminated run must not start.
+ */
+export function assertUncontaminated(worktreePath: string): void {
+  if (fs.existsSync(path.join(worktreePath, "benchmark"))) {
+    throw new Error(`Contamination: benchmark/ present in agent working tree at ${worktreePath}`);
+  }
+  const trees = execSync(
+    `git -C "${worktreePath}" rev-list --all`,
+    { encoding: "utf-8", stdio: "pipe" },
+  ).trim().split("\n").filter(Boolean);
+  for (const sha of trees) {
+    const names = execSync(
+      `git -C "${worktreePath}" ls-tree --name-only ${sha}`,
+      { encoding: "utf-8", stdio: "pipe" },
+    );
+    if (names.split("\n").includes("benchmark")) {
+      throw new Error(`Contamination: benchmark/ reachable via git history (commit ${sha}) in ${worktreePath}`);
+    }
+  }
+}
+
+export function destroyWorktree(worktreePath: string, _repoPath: string): void {
   try {
-    execSync(`git -C "${repoPath}" worktree remove "${worktreePath}" --force`, {
-      encoding: "utf-8",
-      stdio: "pipe",
-    });
-    console.log("Worktree cleaned up.");
+    fs.rmSync(worktreePath, { recursive: true, force: true });
+    console.log("Agent repo cleaned up.");
   } catch (e) {
     console.warn(
-      `Warning: failed to remove worktree at ${worktreePath}: ${e instanceof Error ? e.message : String(e)}`,
+      `Warning: failed to remove agent repo at ${worktreePath}: ${e instanceof Error ? e.message : String(e)}`,
     );
   }
 }
@@ -414,8 +449,12 @@ async function runTask(
   const startTime = Date.now();
   const worktreePath = worktree.path;
 
-  // 1. Reset worktree to the base snapshot
+  // 1. Reset worktree to the base snapshot, and re-verify the grader is
+  // unreachable (tree + full history) before the agent starts — the exact
+  // ordering bug the internal review caught (reset restoring benchmark/)
+  // cannot recur silently.
   resetWorktree(worktreePath, worktree.baseSha);
+  assertUncontaminated(worktreePath);
 
   // 2. Write or remove CLAUDE.md based on config
   const claudeMdPath = path.join(worktreePath, "CLAUDE.md");
@@ -535,7 +574,7 @@ async function runTask(
   // check for a task whose correct solution is a new file was therefore
   // scoring against an empty diff regardless of what the agent actually
   // wrote. `git add -A` stages everything (new + modified) so `--cached`
-  // sees it; `resetWorktree()` above now uses `git reset --hard HEAD`
+  // sees it; `resetWorktree()` above resets to the recorded baseSha
   // specifically so this staging never leaks into the next task.
   let diff = "";
   let diffFileList: string[] = [];

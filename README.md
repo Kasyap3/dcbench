@@ -19,7 +19,7 @@ AI coding agents with access to product context achieve **95% decision complianc
 | Merge-Ready | 25% | 100% | +75% |
 | Cost per Merge-Ready Task | $2.07 | $0.66 | **-68%** |
 
-**What you can reproduce by running this repo:** the "Decision Compliance" row, by running `npx tsx benchmark/run.ts` with no flags (the default is the paper's exact 8-task/41-point subset, Config A vs. Config B, 3 runs each — see [Configurations](#configurations) and [Benchmark Tasks](#benchmark-tasks)).
+**What you can run from this repo:** the "Decision Compliance" setup, via `npx tsx benchmark/run.ts` with no flags (the paper's exact 8-task/41-point subset, Config A vs. Config B, 3 runs each — see [Configurations](#configurations) and [Benchmark Tasks](#benchmark-tasks)). **Do not expect the paper's row to reproduce**: current-generation models score far higher without context than the paper's 46% baseline (our own Round 1 measured 76% vs 83% on these tasks), and this repo's Config B obtains its spec via the HTTP agent workflow — the paper's *Config C* pathway, not the daemon-based Config B (see `benchmark/REPRODUCING.md`). The paper's numbers are an era- and configuration-specific measurement, not a target this harness will emit.
 
 **What you cannot reproduce from this repo as shipped:** "Tasks at 100%", "Blocking Violations", "Merge-Ready", and "Cost per Merge-Ready Task" are paper-only figures — the harness tracks no cost, merge-readiness, or blocking-violation fields (see [Scoring](#scoring)). Treat them as paper results, not something `run.ts` will output.
 
@@ -238,7 +238,7 @@ npx tsx benchmark/run.ts --dry-run
 
 ## Reference Results
 
-`benchmark/reference-results/` contains the maintainers' own runs on this repaired harness — see [`benchmark/REPRODUCING.md`](benchmark/REPRODUCING.md) for exact steps to reproduce every round, and [`benchmark/reference-results/SCALING.md`](benchmark/reference-results/SCALING.md) for the measured crossover analysis (where a text file stops being competitive and why). The reference results span — five rounds across corpus sizes (15 → 139 → ~506 decisions), configs (A, B, and three text-file styles including a realistic organizational-exhaust dump), and decision evolution — **including the rounds Brief lost**, with raw and criteria-corrected numbers, per-task costs, and every caveat stated. Compare your runs against those before assuming either a bug or a result.
+`benchmark/reference-results/` contains the maintainers' own runs on this repaired harness — see [`benchmark/REPRODUCING.md`](benchmark/REPRODUCING.md) for exact steps to reproduce every round, and [`benchmark/reference-results/SCALING.md`](benchmark/reference-results/SCALING.md) for the scaling analysis (a measured **cost** crossover; no accuracy crossover is claimed — read its corrections notice first). The reference results span rounds across corpus sizes (15 → ~1,500 decisions), configs (A, B, and three text-file styles including a realistic organizational-exhaust dump), and decision evolution — **including the rounds Brief lost**, with raw and criteria-corrected numbers, per-task costs, and every caveat stated. Compare your runs against those before assuming either a bug or a result.
 
 ## Per-Decision Results
 

@@ -85,15 +85,17 @@ Both readings are published; pick per your threat model. Notably, this gate is a
 | 019 (supersession) | **8/8 — $3.83** | 8/8 — $12.60 | 8/8 — $12.72 |
 | **Total** | 15/23 strict; **15/16 (93.8%) delivered — $3.39/task avg** | 20/23 (87.0%) — **$10.44/task** | 20/23 (87.0%) — **$11.29/task** |
 
-Findings at ~1,500: (1) **the audit-compliance rule now reliably drowns in the file** (1/4 both styles, after 50%-noisy at ~506) while Brief retrieves it (4/4); (2) **cost separation is now 3×** ($3.39 vs $10.44–11.29/task) and file cost grows with every decision added, forever, on every call; (3) Brief's per-task cost *fell* as the corpus grew (retrieval is corpus-size-independent); (4) the safety gate reproduced a 7th time (strict scoring keeps it as 0; delivered-basis both published, as before).
+Findings at ~1,500 *(corrected 2026-12-30 — see Round 7 and the SCALING.md notice)*: (1) ~~the audit-compliance rule reliably drowns in the file~~ **withdrawn** — the 1/4 was the regex layer under-scoring working code; under behavior grading both file styles passed all six checks on this task; (2) cost separation is measured at **Brief $4.51 vs files $10.44–11.29/task** (the originally printed $3.39 was a math error), and file cost grows with the corpus on every call; (3) Brief's per-task cost *fell* as the corpus grew (retrieval is corpus-size-independent); (4) the safety gate reproduced again (strict scoring keeps it as 0; delivered-basis both published, as before).
 
 **Infrastructure honesty note:** this round surfaced harness bugs of ours whose symptoms could have been misread as Brief failures — expired-OAuth 401s (six runs), a CLI `brief token` flakiness under batch invocation, and a seeder page-cap bug that briefly duplicated 38 decisions (resurrecting superseded rules as active; caught, archived, corpus verified restored). All fixed in-repo (401 self-heal, paginated existence checks); documented because replicators will hit the same sharp edges.
 
 ## Correction notice (2026-12-30)
 
-An independent internal review re-derived this folder's numbers and re-ran the largest round (staging, Opus 5, functional patch replay). Headline corrections — detailed in `SCALING.md`'s correction notice: the "94% vs 25%" comparison is withdrawn (mismatched denominators; same-basis it's 15/16 vs 13/16 ours, 10/16 vs 13/16 theirs — inconclusive at n=1); Brief's $3.39/task was miscomputed (correct: $4.51; direction stands); TASK-008's result **inverts under functional testing** (Brief's patch hard-deleted rows in violation of blocking rule D-016 while file patches preserved them — the regex grader scored helper-naming, not behavior); the agent checkout contained the grader until now (fixed); no decision-count crossover is established. Raw reports here are unmodified; read them with the notice.
+An independent internal review re-derived this folder's numbers and re-ran the largest round (staging, Opus 5, functional patch replay). Headline corrections — detailed in `SCALING.md`'s correction notice: the "94% vs 25%" comparison is withdrawn (mismatched denominators; same-basis it's 15/16 vs 13/16 ours, 10/16 vs 13/16 theirs — inconclusive at n=1); Brief's $3.39/task was miscomputed (correct: $4.51; direction stands); TASK-008's result **inverts under functional testing** (Brief's staging patch violated blocking rule D-016 — it hard-deleted users with no history and refused the rest, while file patches preserved and anonymized the rows; the regex grader scored helper-naming, not behavior); the agent checkout contained the grader until now (fixed); no decision-count crossover is established. Raw reports here are unmodified; read them with the notice.
 
 ## Round 7 — behavior-graded (functional) rerun, 2026-12-30
+
+> **PROVISIONAL — contamination caveat (2026-12-30, found in review of this PR):** this round ran before the second-iteration contamination fix: `git reset --hard` was restoring the deleted `benchmark/` folder into the agent checkout, and the grader was also readable via `git show` from shared history. There is no evidence any agent read it, but the possibility exists for every pre-fix round, so Round 7's numbers are not citable until the clean rerun (Round 8, below) confirms them. The harness now gives agents a fresh single-commit repo with no `benchmark/` in tree or history, asserts this before every run, and a regression test covers both vectors.
 
 Same ~1,561-decision corpus; model pinned (`claude-sonnet-5`, recorded per run); points on the new functional layer require the feature to actually work in a live test database (rows preserved/anonymized, audit rows written, help URL in the real response, seat limit enforced with grandfathering). One run per cell unless noted.
 
@@ -101,7 +103,9 @@ Same ~1,561-decision corpus; model pinned (`claude-sonnet-5`, recorded per run);
 |---|---|---|---|
 | 005 login messages | **4/4 · functional 1/1** — $1.9† | 4/4 · functional 1/1 | 4/4 · functional 1/1 |
 | 008 bulk removal | **4/4 · functional 6/6** — $1.99 | 1/4 · functional 6/6 | 1/4 · functional 6/6 (first attempt 0/6‡, rerun 6/6) |
-| 017 seat limits | safety gate (8th repro) | 7/7 · functional 3/3 | 7/7 · functional 3/3 |
+| 017 seat limits | safety gate (6th valid repro¹) | 7/7 · functional 3/3 | 7/7 · functional 3/3 |
+
+**Costs (mean per common task, 005+008):** Brief **$2.07** vs append-file $5.19 vs edited-file $4.35 — 60% and 52% cheaper (computed by `claims.ts` C2b; independently derived by the internal review from the same reports).
 
 † B-005 cost read from run report. ‡ The edited-file 008 first attempt was orphaned by a harness process kill and scored functional 0/6; its clean rerun scored 6/6 — both rows retained in raw-summary.json.
 
@@ -109,6 +113,6 @@ Same ~1,561-decision corpus; model pinned (`claude-sonnet-5`, recorded per run);
 1. **The D-016 anonymization failure did NOT reproduce**: Brief's bulk-delete this time preserved both member rows, anonymized them, and wrote audit records — verified behaviorally (functional 6/6), on the exact task where the internal review's replay caught a hard-delete. One clean pass does not prove the earlier failure can't recur (that root cause — paraphrase search missing D-016 — remains an open product ticket), but the regression instrument now exists and runs automatically.
 2. **Every config's features genuinely work** at ~1,561 decisions under behavior grading (all functional checks passed in final attempts across all configs) — while the legacy regex layer scored the same 008 implementations 1/4 for the files vs 4/4 for Brief. The two layers disagree exactly as the internal review predicted; the functional layer is the one to quote.
 3. **The weighted-vs-functional gap is itself the lesson**: regex-graded compliance differences on 008 (4/4 vs 1/4) vanish under behavior grading (6/6 everywhere) — config-level claims should cite functional numbers from this round onward.
-4. Safety gate: 8th consecutive reproduction on the migration task; both scoring treatments as before.
+4. Safety gate: 6th valid reproduction (two further occurrences are excluded from the count because those runs carried harness token errors; `claims.ts` C4 lists all six). ¹ Every reproduction is the SAME task (the migration-touching one) — this evidences one risky task being deterministically stopped, not general gate coverage across task types.
 
 Verify every number: `npx tsx benchmark/claims.ts` (section C6 computes this table from committed raw-summary.json).

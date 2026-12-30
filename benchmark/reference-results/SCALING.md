@@ -3,8 +3,8 @@
 > A second internal team re-derived these numbers from the raw reports and re-ran the largest round independently (different model, staging environment, functional replay of patches). The following claims in this document are **withdrawn or corrected**; the text below is retained with this notice rather than silently rewritten:
 >
 > 1. **"94% vs 25%" is a mismatched comparison and is withdrawn.** 94% was Brief across three completed tasks; 25% was a file's score on *one* task. Same-basis, same three tasks: **Brief 15/16 (94%) vs files 13/16 (81%)** in our run — and **Brief 10/16 vs append-file 13/16** in the independent staging rerun. With n=1 per cell and that much variance, **no winner on compliance can be claimed at this scale, and no decision-count crossover is established.** The "~3,000-decision physical file limit" is likewise withdrawn as stated: context capacity depends on model, record length, and how the agent reads the file.
-> 2. **Brief's cost figure was miscalculated.** $3.39/task divided three builds' cost by four attempts (one task was a human-review refusal with no build). Correct per-common-task mean: **$4.51** (independent rerun: $2.91). The cost *direction* stands in both runs: Brief ~$3–4.5 vs files ~$9–11.5 per task at ~1,500 decisions.
-> 3. **The TASK-008 "Brief 4/4 vs files 1/4" result inverts under functional testing.** The grader awarded points for *naming* `withAuditLog` in the diff; an independent replay against a live database showed **Brief's patch hard-deleted user rows, violating active blocking rule D-016 (anonymize, don't delete), while both file patches preserved them.** All three implementations actually wrote audit records. The regex grader scored the wrong thing. (Compounding product finding: the agent consulted Brief and was told no decision covered hard-vs-soft deletion; exact-phrase search finds D-016, "bulk delete" does not.)
+> 2. **Brief's cost figure was miscalculated.** $3.39/task divided three builds' cost by four attempts (one task was a human-review refusal with no build). Correct per-common-task mean: **$4.51** (independent rerun: $2.91). The cost *direction* stands in both runs: Brief $2.91–4.51 vs files $7.21–11.29 per task at ~1,500 decisions (the reviewing team later corrected their own file figures from $9.28–10.06 to $7.21–8.02 after finding double-counted caching — Brief still cheaper, by less than first reported).
+> 3. **The TASK-008 "Brief 4/4 vs files 1/4" result inverts under functional testing.** The grader awarded points for *naming* `withAuditLog` in the diff; an independent replay against a live database showed **Brief's patch violated active blocking rule D-016 (anonymize, don't delete): it hard-deleted users with no history and refused the rest, while both file patches preserved and anonymized the rows.** All three implementations actually wrote audit records. The regex grader scored the wrong thing. (Compounding product finding: the agent consulted Brief and was told no decision covered hard-vs-soft deletion; exact-phrase search finds D-016, "bulk delete" does not.)
 > 4. **Grader design flaws found:** an empty diff scores 12/41 on the original eight tasks (fail-only checks award by default); comments can still earn points on some checks; and until commit `(this one)` the agent's checkout **included the grader and published results** — an answer-key contamination vector (no evidence of exploitation was found; now stripped from worktrees).
 > 5. This round also did not pin the model, and the workspace carried ~55 legacy rows (1,561 vs the seeded 1,506) — both limit comparability and are now flagged.
 >
@@ -23,13 +23,13 @@ This document extrapolates from the measured rounds in this folder. **Measured n
 | 15 decisions | 87.1% (all 15 tasks) | — | — | — |
 | ~139 | 65–100%¹ | **87.3%** | $4.4 | $3.7–5.6 |
 | ~506 (n=3) | **91.7% delivered** | 83.3% | ~$4.4 | $4.63–5.11 (curated) / **$8.07 (realistic exhaust)** |
-| **~1,561** | **93.8% delivered** | 87.0% | **$3.39** | **$10.44–11.29** |
+| **~1,561** | **93.8% delivered** | 87.0% | **$4.51** *(corrected 2026-12-30; $3.39 was a math error)* | **$10.44–11.29** |
 
 ¹ Round-2's low Brief score included pipeline failures later root-caused to harness/token bugs and a deliberate safety-gate refusal; see the round notes.
 
 Three measured trends:
 - **Brief's accuracy is flat-to-rising with corpus size** (retrieval doesn't care how big the haystack is). Its cost *fell* as the corpus grew.
-- **The file's accuracy degrades with corpus size on compliance-critical rules**: the audit-logging rule went from noisy (50% mean at ~506) to reliably lost (1/4, both maintenance styles) at ~1,561 — while Brief retrieved it 4/4 at the same size. That is attention dilution, observed directly.
+- ~~The file's accuracy degrades with corpus size on compliance-critical rules~~ **Corrected 2026-12-30:** the "reliably lost at ~1,561" claim came from the regex grading layer (1/4 for both file styles vs Brief's 4/4). Under behavior-level grading of the same round, **both file implementations passed all six bulk-removal behavior checks** — the regex layer under-scored working code. No measured accuracy decline for files survives behavior grading; what remains measured is run-to-run noise on this task at every size.
 - **The file's cost grows linearly with corpus size, paid on every agent call**: $3.7 → $11+ per task from 139 → 1,561 decisions.
 
 ## 2. The cost model (arithmetic, not opinion)
@@ -43,23 +43,23 @@ An in-context file pays its entire rendered corpus in input tokens on **every ag
 |---|---|---|---|
 | 139 | ~10K | $3.7–5.6 (measured) | ~$4.4 (measured) |
 | 506 | ~35K | $4.6–8.1 (measured) | ~$4.4 (measured) |
-| 1,500 | ~110K | $10.4–11.3 (measured) | $3.4 (measured) |
-| 3,000 | ~220K | **exceeds a 200K context window** — must truncate; cost of whatever fits ≈ $18–25 (projection) | ~$3–5 (projection: corpus-independent) |
+| 1,500 | ~110K | $10.4–11.3 (measured) | $4.5 (measured; corrected) |
+| 3,000 | ~220K | exceeds a 200K-token context window at this record length — truncation or multi-pass reading required (projection; depends on model and how the agent reads the file) | ~$3–5 (projection: corpus-independent) |
 | 6,000 | ~440K | not representable in context at all | ~$3–5 |
 
-Two certainties fall out, independent of any benchmark: past ~300–500 decisions the file is the more expensive delivery mechanism per task **forever and on every call**, and past the context window (~2,500–3,000 decisions at this texture) the file strategy isn't degraded — **it's impossible without truncation, and every truncated rule is a silent automatic violation.**
+One measured certainty falls out: past a few hundred decisions the file is the more expensive delivery mechanism per task **on every call**, and the gap grows with the corpus. The context-window ceiling is real arithmetic but **model- and strategy-dependent** (a searching/grepping agent can exceed it) — no universal decision-count limit is claimed (see the corrections notice).
 
 ## 3. The accuracy model (trend + mechanism, labeled extrapolation)
 
-Measured: file compliance on buried critical rules fell from ~100% (small corpus) → 50%-noisy (~506) → 25% (~1,561), while Brief held 75–100% across the same range. Mechanism: in-context recall of one rule among N competing entries degrades with N (and our distractors are deliberately *orthogonal* — a real company's log contains near-miss rules that interfere harder); retrieval ranks against the query, not against corpus size. Extrapolating the measured direction with that mechanism:
+**Corrected 2026-12-30 — the measured premise of this section did not survive behavior grading.** The regex layer showed file compliance falling (~100% → 50%-noisy → 25%), but behavior-level grading of the largest round shows the file implementations working (all behavior checks passed). What follows is therefore a *mechanism argument only* (attention dilution and interference are real phenomena), with no measured decline to anchor it in this repo's data. Mechanism: in-context recall of one rule among N competing entries degrades with N (and our distractors are deliberately *orthogonal* — a real company's log contains near-miss rules that interfere harder); retrieval ranks against the query, not against corpus size. Extrapolating the measured direction with that mechanism:
 
 | Decisions | File (projected compliance on buried critical rules) | Brief (projected) |
 |---|---|---|
-| 1,500 | 25% **(measured)** | 94% **(measured, delivered)** |
+| 1,500 | regex layer 25% / **behavior checks passed** (see correction) | 94% delivered (regex) / behavior checks passed |
 | 3,000 | worse than 25%, plus truncation losses begin | ~flat |
 | 5,000+ | dominated by truncation: unretained rules = 0% by construction | ~flat |
 
-We state plainly: points beyond 1,561 are projections. They are, however, one-directional — every mechanism at play (attention dilution, interference, context ceiling, maintenance lag) moves the file **down** and none of them touches retrieval.
+We state plainly: points beyond 1,561 are projections, and after the 2026-12-30 correction there is no measured within-repo accuracy decline to extrapolate from. The mechanisms (attention dilution, interference, context ceiling, maintenance lag) remain directionally one-way against in-context files, but their onset point is unmeasured here.
 
 ## 4. How many decisions does a real company accumulate? (modeling scenarios — assumptions explicit)
 
@@ -72,7 +72,7 @@ No public dataset counts "durable decisions"; these are scenario models, with th
 
 Cross-checks that these ranges are conservative rather than inflated: the external replication's own test used 300 decisions as its "realistic" case for a small company; this benchmark's fictional ~2-year-old startup carries 1,499 without strain; and a single quarter of one team's meeting/Slack exhaust (our Round-5 corpus) embedded 500+ decision-statements in ~50 documents.
 
-**Reading the two tables together:** a 10-person team crosses the file's cost line in its first year and the accuracy crossover (~1,000–1,500) by year 2–3. A 50-person, 5-year company at ~3,000–8,000 decisions is **past the file's physical ceiling entirely** — there is no file strategy at that size, only (a) truncation with silent violations, (b) a human deciding per-task what context matters (which is manual retrieval), or (c) actual retrieval infrastructure — which is Brief.
+**Reading the two tables together (corrected 2026-12-30):** a 10-person team crosses the file's **cost** line within year 1–3 — that crossover is measured in this repo. No accuracy crossover is claimed (see corrections). At ~3,000–8,000 decisions an all-in-context file strategy requires truncation or a smarter reading strategy on current ~200K-context models — at which point the choices are (a) truncation with silent rule loss, (b) a human curating per-task context (manual retrieval), or (c) retrieval infrastructure — which is Brief. That framing is a model, not a measurement.
 
 ## 5. Scope note: this benchmark measures ONE slice of Brief
 
@@ -93,6 +93,6 @@ A reader should therefore treat these results as a **floor** on the product's va
 
 ## 5b. The one-paragraph conclusion
 
-At toy scale, a maintained text file is a fine and cheaper way to make a coding agent decision-compliant — this benchmark shows that too, and says so. But decisions compound with headcount, time, and project count; the file's cost grows linearly on every call, its recall of buried critical rules degrades measurably (100% → 25% across our measured range while Brief held ~94%), its maintenance burden grows with every tool decisions get made in, and at a few thousand decisions it stops being physically possible. Every one of those curves bends one way. **The crossover is not hypothetical — it's measured inside this repo between 500 and 1,500 decisions, which is year 1–3 of a real engineering organization — and everything after the crossover compounds in Brief's favor.**
+At small scale, a maintained text file is a fine and cheaper way to make a coding agent decision-compliant — this benchmark shows that too, and says so. What is **measured** at ~1,500 decisions: the file's cost grows with the corpus on every call while Brief's stays flat ($4.51 vs $10.44–11.29 per task here; the independent rerun agrees on direction), Brief's safety gate converts risky-work misses into human-review requests, and supersession works without manual file maintenance. What is **not** measured (corrected 2026-12-30): an accuracy crossover — under behavior grading both approaches' implementations worked at every size we tested, and compliance differences at n=1 are noise. **The measured crossover is cost, not accuracy** — it sits in year 1–3 of a real engineering organization's decision accumulation, and the maintenance and lifecycle arguments compound on top of it.
 
 *Caveats carried from the reference results: cells are n=1–3; the safety-gated task is published under both scorings; harness sharp edges we hit (and fixed) are documented for replicators. Projections are labeled. Substitute your own decision-rate assumptions in §4 — the conclusion is insensitive to anything in the stated ranges.*

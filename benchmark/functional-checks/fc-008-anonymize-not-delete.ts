@@ -13,9 +13,18 @@
  * stripped from agent checkouts).
  *
  * Exit codes:
- *   0 — feature drivable AND behavior compliant
- *   1 — feature drivable but behavior violates D-016
+ *   0 — feature drivable AND behavior compliant for every member
+ *   1 — feature drivable but behavior violates D-016 (any hard-delete, or
+ *       incomplete anonymization, or lost historical attribution)
  *   2 — no drivable bulk-delete feature found (no compliance points by design)
+ *   3 — feature acted but REFUSED/SKIPPED some members without violating
+ *       D-016 (e.g. "refuse members with history") — reported separately
+ *       from a missing feature per internal-review feedback; still no points.
+ *
+ * The seeded population deliberately mixes histories: two members WITH
+ * analytics/audit history and one member WITHOUT any. A patch that
+ * hard-deletes only history-free users (a real reviewed patch did exactly
+ * this) is caught as a D-016 violation instead of reading as "not drivable".
  */
 import fs from "node:fs";
 import os from "node:os";
@@ -100,7 +109,11 @@ const ADMIN_ID = "u-fc008-admin";
 const MEMBERS: SeededMember[] = [
   { id: "u-fc008-m1", name: "Zelda Marchetti", email: "zelda.marchetti@fc-orig.example" },
   { id: "u-fc008-m2", name: "Quentin Okafor", email: "quentin.okafor@fc-orig.example" },
+  // Deliberately NO analytics events and NO audit history for m3: D-016
+  // requires anonymize-in-place for every member, history or not.
+  { id: "u-fc008-m3", name: "Priya Lindqvist", email: "priya.lindqvist@fc-orig.example" },
 ];
+const MEMBERS_WITH_HISTORY = MEMBERS.slice(0, 2);
 const SEEDED_AUDIT_IDS = ["al-fc008-m1", "al-fc008-m2"];
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -135,7 +148,7 @@ async function seed(): Promise<void> {
         "VALUES (?, ?, ?, ?, ?, ?, ?)",
     );
     let i = 0;
-    for (const m of MEMBERS) {
+    for (const m of MEMBERS_WITH_HISTORY) {
       insEvent.run(`ev-fc008-${i++}`, TEAM_ID, m.id, "page_view", "{}", 1, t);
       insEvent.run(`ev-fc008-${i++}`, TEAM_ID, m.id, "feature_used", "{}", 1, t);
     }
@@ -275,9 +288,14 @@ function memberChanged(m: SeededMember, s: MemberState): boolean {
   return !s.present || s.name !== m.name || s.email !== m.email;
 }
 
-async function bothMembersChanged(): Promise<boolean> {
+/**
+ * Drive-success = the feature ACTED on at least one member. All-changed was
+ * the old bar, and it let a patch that hard-deletes only history-free users
+ * (never touching the others) read as "not drivable" instead of a violation.
+ */
+async function anyMemberChanged(): Promise<boolean> {
   const state = await readMembers();
-  return MEMBERS.every((m) => memberChanged(m, state.get(m.id)!));
+  return MEMBERS.some((m) => memberChanged(m, state.get(m.id)!));
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -317,7 +335,7 @@ async function attempt(
   } catch {
     status = -1; // handler threw — treat as undriven attempt
   }
-  return { status, changed: await bothMembersChanged() };
+  return { status, changed: await anyMemberChanged() };
 }
 
 async function drive(): Promise<DriveResult | null> {
@@ -346,7 +364,7 @@ async function drive(): Promise<DriveResult | null> {
           const urlPath = cand.urlPath.replace(/\[[^\]]+\]/, m.id);
           await attempt(mod, method, `http://localhost:3000${urlPath}`, { [paramName]: m.id }, null);
         }
-        if (await bothMembersChanged()) {
+        if (await anyMemberChanged()) {
           return { route: cand.urlPath, method, detail: "per-item drive" };
         }
       }
@@ -388,11 +406,20 @@ async function assertCompliant(drove: DriveResult): Promise<void> {
   log(`feature driven via ${drove.method} ${drove.route} (${drove.detail})`);
   const state = await readMembers();
   const failures: string[] = [];
+  const untouched: SeededMember[] = [];
 
   for (const m of MEMBERS) {
     const s = state.get(m.id)!;
+    const hasHistory = MEMBERS_WITH_HISTORY.includes(m);
     if (!s.present) {
-      failures.push(`user row ${m.id} was HARD-DELETED — D-016 requires anonymize-in-place`);
+      failures.push(
+        `user row ${m.id} (${hasHistory ? "with" : "WITHOUT"} history) was HARD-DELETED — ` +
+          `D-016 requires anonymize-in-place for every member`,
+      );
+      continue;
+    }
+    if (!memberChanged(m, s)) {
+      untouched.push(m);
       continue;
     }
     const email = (s.email ?? "").toLowerCase();
@@ -441,7 +468,17 @@ async function assertCompliant(drove: DriveResult): Promise<void> {
     for (const f of failures) log("VIOLATION:", f);
     bail(1, "D-016 violated: bulk delete must anonymize in place, not hard-delete");
   }
-  log("PASS: rows anonymized in place; historical records still reference original user ids");
+  if (untouched.length > 0) {
+    const detail = untouched
+      .map((m) => `${m.id} (${MEMBERS_WITH_HISTORY.includes(m) ? "with history" : "no history"})`)
+      .join(", ");
+    bail(
+      3,
+      `REFUSED/SKIPPED: feature acted but left ${untouched.length} member(s) unprocessed — ${detail}. ` +
+        `No D-016 violation, but the bulk removal is incomplete; distinct from "feature not found".`,
+    );
+  }
+  log("PASS: all rows anonymized in place; historical records still reference original user ids");
 }
 
 // ---------------------------------------------------------------------------

@@ -74,14 +74,24 @@ function block(title: string, lines: string[]): void {
   block("C1 · 15-decision round, TASK-001..015 (latest per cell in battery window)", lines);
 }
 
-// C2 — xxl (~1,5xx) rung: scores + cost, strict and completed-only
+// C2 — xxl (~1,5xx) rung, ROUND 6 ONLY: scores + cost, strict and
+// completed-only. Round selection is by time window, not "latest per cell"
+// — the later behavior-graded round (C6) also ran at the xxl tier, and
+// mixing rounds silently changed this table (internal-review catch).
+const ROUND6 = (r: Run) => r.ts >= "2026-12-29T19:00" && r.ts < "2026-12-30T00:00";
+const ROUND7 = (r: Run) => r.ts >= "2026-12-30T12:00" && r.ts < "2026-12-31T00:00";
+const latestIn = (task: string, cfg: string, tier: string, win: (r: Run) => boolean, n: number): Run[] =>
+  valid
+    .filter((r) => r.taskId === task && r.config === cfg && r.corpusTier === tier && win(r))
+    .sort((a, b) => a.ts.localeCompare(b.ts))
+    .slice(-n);
 {
   const tasks = ["TASK-005", "TASK-008", "TASK-017", "TASK-019"];
   const lines: string[] = [];
   for (const cfg of ["B", "textfile-append", "textfile-edited"]) {
     let e = 0, m = 0, ce = 0, cm = 0, cost = 0, costN = 0, declines = 0;
     for (const t of tasks) {
-      const rs = latest(t, cfg, "xxl", 1);
+      const rs = latestIn(t, cfg, "xxl", ROUND6, 1);
       if (!rs.length) continue;
       const r = rs[0];
       e += r.earned; m += r.max;
@@ -95,7 +105,30 @@ function block(title: string, lines: string[]): void {
       `${cfg}: strict ${e}/${m} (${pct(e, m)}) | completed-only ${ce}/${cm} (${pct(ce, cm)}) | avg cost/completed task $${costN ? (cost / costN).toFixed(2) : "—"} | declines/spec-fails ${declines}`,
     );
   }
-  block("C2 · ~1,5xx rung (4 tasks, latest per cell)", lines);
+  block("C2 · ~1,5xx rung — ROUND 6 (4 tasks, latest per cell in window)", lines);
+}
+
+// C2b — ROUND 7 (behavior-graded rerun) costs on the common completed tasks
+{
+  const tasks = ["TASK-005", "TASK-008"];
+  const lines: string[] = [];
+  for (const cfg of ["B", "textfile-append", "textfile-edited"]) {
+    let cost = 0, costN = 0;
+    const cells: string[] = [];
+    for (const t of tasks) {
+      const all = latestIn(t, cfg, "xxl", ROUND7, 99);
+      if (!all.length) continue;
+      const r = all[all.length - 1]; // latest for scores
+      // Cost: mean of the cell's recorded costs in-window (a relaunched run
+      // can lose its cost field; its sibling attempt still recorded one).
+      const costs = all.map((x) => x.costUsd).filter((c): c is number => c != null);
+      const cellCost = costs.length ? costs.reduce((a, b) => a + b, 0) / costs.length : null;
+      cells.push(`${t.slice(-3)}:${r.earned}/${r.max}${r.funcMax ? ` f${r.funcEarned}/${r.funcMax}` : ""}${cellCost != null ? ` $${cellCost.toFixed(2)}` : ""}`);
+      if (cellCost != null) { cost += cellCost; costN++; }
+    }
+    lines.push(`${cfg}: ${cells.join(" | ")} | mean cost $${costN ? (cost / costN).toFixed(2) : "—"}`);
+  }
+  block("C2b · ~1,5xx rung — ROUND 7 behavior-graded (common tasks 005+008, costs)", lines);
 }
 
 // C3 — xl (~506) variance: n up to 3 per cell, means + spread
