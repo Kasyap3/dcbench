@@ -104,6 +104,8 @@ function computeConfigSummary(
   const totalCostUsd = costed.length
     ? costed.reduce((s2, r) => s2 + (r.costUsd ?? 0), 0)
     : undefined;
+  const fEarned = configResults.reduce((a, r) => a + (r.functionalEarned ?? 0), 0);
+  const fMax = configResults.reduce((a, r) => a + (r.functionalMax ?? 0), 0);
   const tokened = configResults.filter((r) => typeof r.inputTokens === "number");
   const avgInputTokens = tokened.length
     ? tokened.reduce((s2, r) => s2 + (r.inputTokens ?? 0), 0) / tokened.length
@@ -122,6 +124,8 @@ function computeConfigSummary(
     avgCostUsd: totalCostUsd !== undefined ? totalCostUsd / costed.length : undefined,
     totalCostUsd,
     avgInputTokens,
+    functionalEarned: fMax > 0 ? fEarned : undefined,
+    functionalMax: fMax > 0 ? fMax : undefined,
   };
 }
 
@@ -235,6 +239,11 @@ function buildMarkdown(report: BenchmarkReport): string {
     lines.push(
       `| **Brief CLI Used** | ${present.map((s) => (s.config === "A" ? "N/A" : `${s.briefCliUsageCount}/${s.tasksRun} tasks`)).join(" | ")} |`,
     );
+    if (present.some((x) => x.functionalMax)) {
+      lines.push(
+        `| **Functional (behavior-level)** | ${present.map((x) => (x.functionalMax ? `${x.functionalEarned}/${x.functionalMax}` : "—")).join(" | ")} |`,
+      );
+    }
     lines.push(
       `| **Avg Cost / Task (USD)** | ${present.map((s) => (s.avgCostUsd !== undefined ? `$${s.avgCostUsd.toFixed(2)}` : "—")).join(" | ")} |`,
     );

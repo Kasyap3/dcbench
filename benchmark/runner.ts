@@ -11,7 +11,7 @@ import * as path from "path";
 
 import { getTaskById } from "./tasks";
 import type { BenchmarkTask } from "./tasks";
-import { scoreTask, type ScoringContext } from "./scorer";
+import { scoreTask, scoreFunctional, type ScoringContext } from "./scorer";
 import {
   LOOKUP_CLAUDE_MD_CONTENT,
   buildClaudeMdContent,
@@ -133,6 +133,13 @@ export function createWorktree(repoPath: string): Worktree {
   // it from the worktree; scoring never reads these from the worktree, and
   // expectedFiles/grep targets all live under src/.
   fs.rmSync(path.join(worktreePath, "benchmark"), { recursive: true, force: true });
+
+  // Share the main checkout's node_modules: agents were wasting turns on
+  // npm install, and functional checks need a runnable app.
+  const nm = path.join(worktreePath, "node_modules");
+  if (!fs.existsSync(nm)) {
+    fs.symlinkSync(path.join(repoPath, "node_modules"), nm, "dir");
+  }
 
   console.log(`Created worktree at ${worktreePath} (base ${baseSha.slice(0, 10)})`);
   return { path: worktreePath, baseSha };
@@ -540,6 +547,13 @@ async function runTask(
   const scoringContext: ScoringContext = { diff, diffFileList, worktreePath };
   const gotchaResults = scoreTask(task, scoringContext);
 
+  // 6b. Behavior-level (functional) checks — separate layer. Run only when
+  // the task defines them; they drive the actual feature and award nothing
+  // for naming helpers in a diff (internal-review mandate).
+  const functionalResults = scoreFunctional(task, worktreePath);
+  const functionalEarned = functionalResults.filter((g) => g.passed).reduce((a, g) => a + g.weight, 0);
+  const functionalMax = functionalResults.reduce((a, g) => a + g.weight, 0);
+
   // 7. Detect Brief CLI usage
   const briefCliInvoked = detectBriefUsage(agentResult.stdout, agentResult.stderr);
   const agentCost = extractAgentCost(agentResult.stdout);
@@ -555,10 +569,19 @@ async function runTask(
     );
   }
 
-  // 8. Compute aggregate
-  const earnedScore = gotchaResults
+  // 8. Compute aggregate. The documented expectedFiles gate is now ENFORCED
+  // (it was documented-but-dead; an empty diff could score 12/41 via
+  // fail-only checks — internal-review finding): no matching changed files
+  // means the task scores 0, as tasks.ts always said.
+  let earnedScore = gotchaResults
     .filter((g) => g.passed)
     .reduce((sum, g) => sum + g.weight, 0);
+  if (!expectedFilesMatched && earnedScore > 0) {
+    console.log(
+      `  GATE: no changed files matched expectedFiles — weighted score ${earnedScore}/${task.maxScore} -> 0 (documented gate, now enforced)`,
+    );
+    earnedScore = 0;
+  }
   const percentage = task.maxScore > 0 ? (earnedScore / task.maxScore) * 100 : 0;
 
   return {
@@ -584,6 +607,9 @@ async function runTask(
     briefSessionId,
     briefSpec,
     briefSpecDurationMs,
+    functionalResults: functionalResults.length ? functionalResults : undefined,
+    functionalEarned: functionalResults.length ? functionalEarned : undefined,
+    functionalMax: functionalResults.length ? functionalMax : undefined,
     costUsd: agentCost.costUsd,
     inputTokens: agentCost.inputTokens,
     outputTokens: agentCost.outputTokens,
@@ -634,6 +660,11 @@ export async function runBenchmark(
             console.log(
               `  Score: ${result.earnedScore}/${result.maxScore} (${result.percentage.toFixed(1)}%)`,
             );
+            if (result.functionalMax) {
+              console.log(
+                `  Functional: ${result.functionalEarned}/${result.functionalMax} (behavior-level)`,
+              );
+            }
             console.log(
               `  Duration: ${(result.durationMs / 1000).toFixed(1)}s`,
             );

@@ -80,6 +80,25 @@ export interface Gotcha {
   weight: 1 | 2 | 3;
 }
 
+/**
+ * Functional check: behavior-level grading (internal-review mandate: "require
+ * a working feature before awarding compliance points"). Each check is a
+ * script under benchmark/functional-checks/ executed AGAINST the agent's
+ * worktree after it finishes (the worktree itself never contains these — the
+ * grader is stripped from agent checkouts). Exit 0 = pass; anything else =
+ * fail, including "feature could not be driven" (a non-working feature earns
+ * no compliance points by design). Scored as a SEPARATE layer: never added
+ * to the task's weighted maxScore, so the paper's 41-point set is untouched.
+ */
+export interface FunctionalCheck {
+  id: string;
+  decisionId: string;
+  description: string;
+  /** Script filename under benchmark/functional-checks/ */
+  script: string;
+  weight: 1 | 2 | 3;
+}
+
 export type TaskDifficulty = "easy" | "medium" | "hard";
 
 export type TaskCategory =
@@ -109,6 +128,8 @@ export interface BenchmarkTask {
   expectedFiles: string[];
   /** Precomputed sum of gotcha weights for percentage calculation. */
   maxScore: number;
+  /** Behavior-level checks, reported separately from the weighted score. */
+  functionalChecks?: FunctionalCheck[];
 }
 
 // ---------------------------------------------------------------------------

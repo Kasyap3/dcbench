@@ -105,6 +105,10 @@ export interface TaskRunResult {
   briefSpec?: unknown;
   /** Config "B" only: wall-clock ms spent in submit -> poll -> confirm. */
   briefSpecDurationMs?: number;
+  /** Behavior-level (functional) check results — separate layer, see tasks.ts. */
+  functionalResults?: GotchaResult[];
+  functionalEarned?: number;
+  functionalMax?: number;
   /** Parsed from the agent's result JSON: real API spend for this run (USD). */
   costUsd?: number;
   /** Parsed from the agent's result JSON: total input-side tokens (incl. cache reads/creation). */
@@ -130,6 +134,9 @@ export interface ConfigSummary {
   avgCostUsd?: number;
   totalCostUsd?: number;
   avgInputTokens?: number;
+  /** Behavior-level layer totals (undefined when no functional checks ran). */
+  functionalEarned?: number;
+  functionalMax?: number;
 }
 
 export interface BenchmarkSummary {

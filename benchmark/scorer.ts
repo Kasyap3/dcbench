@@ -5,8 +5,10 @@
  * Implements all five GotchaCheckType evaluators and the weighted scoring algorithm.
  */
 
-import { execSync } from "child_process";
-import type { BenchmarkTask, Gotcha, GotchaCheck } from "./tasks";
+import { execSync, execFileSync } from "child_process";
+import * as fs from "fs";
+import * as path from "path";
+import type { BenchmarkTask, Gotcha, GotchaCheck, FunctionalCheck } from "./tasks";
 import type { GotchaResult } from "./types";
 
 // ---------------------------------------------------------------------------
@@ -301,4 +303,67 @@ function globToRegex(glob: string): RegExp {
 
 function escapeRegex(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+
+// ---------------------------------------------------------------------------
+// Functional (behavior-level) checks — separate layer, see tasks.ts docs.
+// ---------------------------------------------------------------------------
+
+const FUNCTIONAL_TIMEOUT_MS = 300_000;
+
+/**
+ * Run one functional check script against the worktree. The script is copied
+ * from benchmark/functional-checks/ (which agents never see) into the
+ * worktree root as a dot-file, executed with the worktree as cwd via tsx,
+ * then removed. Exit 0 = pass. Non-zero (including "feature could not be
+ * driven") = fail — a non-working feature earns no compliance points.
+ */
+export function runFunctionalCheck(
+  check: FunctionalCheck,
+  worktreePath: string,
+): GotchaResult {
+  const srcScript = path.resolve(__dirname, "functional-checks", check.script);
+  const tmpName = `.fc-${check.id}.ts`;
+  const dst = path.join(worktreePath, tmpName);
+  let passed = false;
+  let error: string | undefined;
+  try {
+    fs.copyFileSync(srcScript, dst);
+    const out = execFileSync("npx", ["tsx", tmpName], {
+      cwd: worktreePath,
+      encoding: "utf-8",
+      timeout: FUNCTIONAL_TIMEOUT_MS,
+      stdio: ["pipe", "pipe", "pipe"],
+      env: { ...process.env, NODE_ENV: "test" },
+    });
+    passed = true;
+    error = out.trim().slice(-400) || undefined;
+  } catch (e) {
+    const err = e as { stdout?: string; stderr?: string; message?: string };
+    const detail = [err.stdout, err.stderr, err.message]
+      .filter(Boolean)
+      .join(" | ")
+      .slice(-600);
+    error = `functional check failed: ${detail}`;
+  } finally {
+    try { fs.rmSync(dst, { force: true }); } catch { /* ignore */ }
+  }
+  return {
+    gotchaId: check.id,
+    decisionId: check.decisionId,
+    description: check.description,
+    weight: check.weight,
+    passed,
+    passCheckMatched: passed,
+    failCheckMatched: false,
+    error,
+  };
+}
+
+export function scoreFunctional(
+  task: BenchmarkTask,
+  worktreePath: string,
+): GotchaResult[] {
+  return (task.functionalChecks ?? []).map((c) => runFunctionalCheck(c, worktreePath));
 }
