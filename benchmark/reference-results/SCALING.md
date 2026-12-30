@@ -84,6 +84,11 @@ Everything above scores a single capability: **getting recorded decisions into a
 - **Spec generation**: tickets become decision-grounded build plans (the mechanism behind Config B's wins).
 - Plus the surfaces no round touched: dedup/conflict detection at write time, personas/signals/competitive context, cross-team scoping, `brief ask` as a reasoning layer.
 
+Two real-world conditions this benchmark quietly grants the file configs, worth stating (considerations, not measurements):
+
+- **Frontier models with large context windows.** Our runs used top-tier models (~200K-token contexts). The all-decisions-in-context strategy *depends* on that: teams running smaller, cheaper, or tighter-context models (common for cost control in CI and high-volume agent fleets) lose the file option far earlier, while retrieval degrades much more gently.
+- **Free access to the data itself.** The file configs assume an engineer can readily aggregate every product, sales, legal, and process decision into one artifact. In most organizations that information is scattered across teams and tools, and individual engineers do not have standing access to all of it — collecting and maintaining it is precisely the cross-team plumbing Brief automates. The benchmark hands the file that plumbing for free.
+
 A reader should therefore treat these results as a **floor** on the product's value, not an estimate of it: the benchmark hands Brief's hardest-to-automate work (capture, curation) to its competitors for free and still measures the crossover.
 
 ## 5b. The one-paragraph conclusion
