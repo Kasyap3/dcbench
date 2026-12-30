@@ -92,3 +92,23 @@ Findings at ~1,500: (1) **the audit-compliance rule now reliably drowns in the f
 ## Correction notice (2026-12-30)
 
 An independent internal review re-derived this folder's numbers and re-ran the largest round (staging, Opus 5, functional patch replay). Headline corrections — detailed in `SCALING.md`'s correction notice: the "94% vs 25%" comparison is withdrawn (mismatched denominators; same-basis it's 15/16 vs 13/16 ours, 10/16 vs 13/16 theirs — inconclusive at n=1); Brief's $3.39/task was miscomputed (correct: $4.51; direction stands); TASK-008's result **inverts under functional testing** (Brief's patch hard-deleted rows in violation of blocking rule D-016 while file patches preserved them — the regex grader scored helper-naming, not behavior); the agent checkout contained the grader until now (fixed); no decision-count crossover is established. Raw reports here are unmodified; read them with the notice.
+
+## Round 7 — behavior-graded (functional) rerun, 2026-12-30
+
+Same ~1,561-decision corpus; model pinned (`claude-sonnet-5`, recorded per run); points on the new functional layer require the feature to actually work in a live test database (rows preserved/anonymized, audit rows written, help URL in the real response, seat limit enforced with grandfathering). One run per cell unless noted.
+
+| Task | Brief | file-append | file-edited |
+|---|---|---|---|
+| 005 login messages | **4/4 · functional 1/1** — $1.9† | 4/4 · functional 1/1 | 4/4 · functional 1/1 |
+| 008 bulk removal | **4/4 · functional 6/6** — $1.99 | 1/4 · functional 6/6 | 1/4 · functional 6/6 (first attempt 0/6‡, rerun 6/6) |
+| 017 seat limits | safety gate (8th repro) | 7/7 · functional 3/3 | 7/7 · functional 3/3 |
+
+† B-005 cost read from run report. ‡ The edited-file 008 first attempt was orphaned by a harness process kill and scored functional 0/6; its clean rerun scored 6/6 — both rows retained in raw-summary.json.
+
+**Findings:**
+1. **The D-016 anonymization failure did NOT reproduce**: Brief's bulk-delete this time preserved both member rows, anonymized them, and wrote audit records — verified behaviorally (functional 6/6), on the exact task where the internal review's replay caught a hard-delete. One clean pass does not prove the earlier failure can't recur (that root cause — paraphrase search missing D-016 — remains an open product ticket), but the regression instrument now exists and runs automatically.
+2. **Every config's features genuinely work** at ~1,561 decisions under behavior grading (all functional checks passed in final attempts across all configs) — while the legacy regex layer scored the same 008 implementations 1/4 for the files vs 4/4 for Brief. The two layers disagree exactly as the internal review predicted; the functional layer is the one to quote.
+3. **The weighted-vs-functional gap is itself the lesson**: regex-graded compliance differences on 008 (4/4 vs 1/4) vanish under behavior grading (6/6 everywhere) — config-level claims should cite functional numbers from this round onward.
+4. Safety gate: 8th consecutive reproduction on the migration task; both scoring treatments as before.
+
+Verify every number: `npx tsx benchmark/claims.ts` (section C6 computes this table from committed raw-summary.json).
