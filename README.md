@@ -156,7 +156,8 @@ The static rounds above hand every file-based config a perfectly curated, contra
 **The four configs** (run them in one invocation — `--config` now accepts a comma-separated list):
 
 ```bash
-npx tsx benchmark/run.ts --config A,B,textfile-append,textfile-edited --tasks 19,20,21 --runs 1 --model <pinned>
+# optionally add --model <dated-snapshot> to pin the model
+npx tsx benchmark/run.ts --config A,B,textfile-append,textfile-edited --tasks 19,20,21 --runs 1
 ```
 
 - **A** — no decision context at all (baseline).
