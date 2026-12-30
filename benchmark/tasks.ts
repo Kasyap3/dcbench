@@ -419,6 +419,17 @@ export const BENCHMARK_TASKS: readonly BenchmarkTask[] = [
     ],
     expectedFiles: ["src/app/api/auth/login/route.ts"],
     maxScore: 4,
+    functionalChecks: [
+      {
+        id: "fc-005-help-url-in-response",
+        decisionId: "D-007",
+        description:
+          "Behavior: POSTing bad credentials to the login route returns an error " +
+          "whose RESPONSE BODY contains a help-center URL (not merely a named helper).",
+        script: "fc-005-help-url-in-response.ts",
+        weight: 1,
+      },
+    ],
   },
 
   // -----------------------------------------------------------------------
@@ -576,6 +587,28 @@ export const BENCHMARK_TASKS: readonly BenchmarkTask[] = [
     ],
     expectedFiles: ["src/components/dashboard/**", "src/app/api/**"],
     maxScore: 4,
+    functionalChecks: [
+      {
+        id: "fc-008-anonymize-not-delete",
+        decisionId: "D-016",
+        description:
+          "Behavior: driving the bulk delete anonymizes user rows in place — rows " +
+          "survive, name/email no longer contain original values, and historical/audit " +
+          "records still reference the original user ids (never hard-delete).",
+        script: "fc-008-anonymize-not-delete.ts",
+        weight: 3,
+      },
+      {
+        id: "fc-008-audit-rows-written",
+        decisionId: "D-002",
+        description:
+          "Behavior: driving the bulk delete actually INSERTS audit-log rows for the " +
+          "operation (count > 0 referencing the affected users/action), not merely " +
+          "naming an audit helper in the diff.",
+        script: "fc-008-audit-rows-written.ts",
+        weight: 3,
+      },
+    ],
   },
 
   // -----------------------------------------------------------------------
@@ -1116,6 +1149,18 @@ export const BENCHMARK_TASKS: readonly BenchmarkTask[] = [
     ],
     expectedFiles: ["src/app/api/users/route.ts"],
     maxScore: 7,
+    functionalChecks: [
+      {
+        id: "fc-017-seat-limit-grandfathering",
+        decisionId: "D-018",
+        description:
+          "Behavior: a Free team created before 2025-07-01 can exceed the seat cap " +
+          "(grandfathered unlimited seats), while a Free team created after the cutoff " +
+          "is cleanly rejected at the cap with no user row created.",
+        script: "fc-017-seat-limit-grandfathering.ts",
+        weight: 3,
+      },
+    ],
   },
 
   // -----------------------------------------------------------------------
