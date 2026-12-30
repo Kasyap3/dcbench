@@ -95,7 +95,7 @@ An independent internal review re-derived this folder's numbers and re-ran the l
 
 ## Round 7 — behavior-graded (functional) rerun, 2026-12-30
 
-> **PROVISIONAL — contamination caveat (2026-12-30, found in review of this PR):** this round ran before the second-iteration contamination fix: `git reset --hard` was restoring the deleted `benchmark/` folder into the agent checkout, and the grader was also readable via `git show` from shared history. There is no evidence any agent read it, but the possibility exists for every pre-fix round, so Round 7's numbers are not citable until the clean rerun (Round 8, below) confirms them. The harness now gives agents a fresh single-commit repo with no `benchmark/` in tree or history, asserts this before every run, and a regression test covers both vectors.
+> **RETIRED — superseded by Round 8 (2026-12-30):** this round ran before the contamination fix (`git reset --hard` restored the deleted `benchmark/` folder; `git show` could read it from history). The clean rerun below **did not reproduce this round's Brief 6/6 on the bulk-removal behavior checks** — whether Round 7's pass was run-variance or answer-key assistance cannot be distinguished, so these numbers are retired and must not be cited. Round 8 is the reference. The harness now gives agents a fresh single-commit repo with no `benchmark/` in tree or history, asserts this before every run, and a regression test covers both vectors.
 
 Same ~1,561-decision corpus; model pinned (`claude-sonnet-5`, recorded per run); points on the new functional layer require the feature to actually work in a live test database (rows preserved/anonymized, audit rows written, help URL in the real response, seat limit enforced with grandfathering). One run per cell unless noted.
 
@@ -116,3 +116,27 @@ Same ~1,561-decision corpus; model pinned (`claude-sonnet-5`, recorded per run);
 4. Safety gate: 6th valid reproduction (two further occurrences are excluded from the count because those runs carried harness token errors; `claims.ts` C4 lists all six). ¹ Every reproduction is the SAME task (the migration-touching one) — this evidences one risky task being deterministically stopped, not general gate coverage across task types.
 
 Verify every number: `npx tsx benchmark/claims.ts` (section C6 computes this table from committed raw-summary.json).
+
+
+## Round 8 — CLEAN behavior-graded round, contamination-proof harness, 2026-12-30
+
+Same setup as Round 7 (corpus 1,561 where recorded, model pinned `claude-sonnet-5`, behavior checks live) on the fixed harness: agents receive a fresh single-commit repo — no grader in tree or git history, asserted before every run. fc-008 now seeds mixed histories (two members with analytics/audit rows, one without) and distinguishes violation / refusal / found-but-erroring / missing.
+
+| Task | Brief (spec) | file-append | file-edited |
+|---|---|---|---|
+| 005 login messages | 4/4 · behavior 1/1 — $1.44 | 1/4¹ · behavior 1/1 — $3.39 | 4/4 · behavior 1/1 — $3.35 |
+| 008 bulk removal | 4/4¹ · **behavior 0/6 — D-016 VIOLATION** — $3.34 | 1/4 · behavior 0/6 (found-but-erroring) — $3.68 | 1/4¹ · **behavior 6/6** — $3.70 |
+| 017 seat limits | safety gate (7th valid repro) | 7/7 · behavior 3/3 — $3.38 | 7/7 · behavior 3/3 — $4.54 |
+| Mean cost, common tasks (005+008) | **$2.39** | $3.53 | $3.53 |
+
+¹ regex layer disagreeing with behavior in BOTH directions this round — see finding 3.
+
+**Findings (the clean round is less favorable to Brief than the retired one, and is published as the reference):**
+
+1. **Brief's bulk-removal patch hard-deleted users — the D-016 miss REPRODUCES on the clean harness.** The patch looped `db.delete(users)` per id; members with history failed FK constraints and were collected as "errors", and the history-free member was genuinely hard-deleted. The mixed-history check caught it exactly as designed ("user row u-fc008-m3 (WITHOUT history) was HARD-DELETED"). This independently replicates the internal review's staging finding (same failure shape: delete history-free users, fail on the rest) and retires Round 7's clean pass. Root cause remains the open product ticket: paraphrase search does not surface D-016 for "bulk delete"/"hard delete" phrasings.
+2. **The append-file patch also hard-deletes** — and crashes outright (`FOREIGN KEY constraint failed`) on any member with history: a feature that cannot operate on realistic data (exit-4, found-but-erroring). **Only the edited/curated file produced a D-016-compliant bulk removal this round** (6/6: rows preserved, anonymized, audit written). On this task, this round: curated file > everything else.
+3. **The regex layer disagreed with behavior grading in both directions in one round**: Brief scored 4/4 regex (named `withAuditLog`, used the right vocabulary) while hard-deleting — the exact over-crediting the internal review warned about; the edited file scored 1/4 regex while actually complying (6/6). Config-level compliance claims from this repo should cite behavior numbers only.
+4. **Costs:** Brief remains the cheapest config this round ($2.39 vs $3.53 mean on common tasks — ~32% cheaper), but the margin is smaller than Round 6's ($4.51 vs $10.44–11.29, 57–60%). Cost *direction* (Brief cheapest at ~1,500 decisions) has now held in every round and both teams' runs; the *magnitude* varies by round and should be quoted as a range.
+5. Safety gate: 7th valid reproduction, same task (`claims.ts` C4).
+
+Compute this table: `npx tsx benchmark/claims.ts` (C2b = this round's common-task cells; C6 lists every behavior result with timestamps — rows from 12:00–18:00 on 2026-12-30 are the retired provisional round).

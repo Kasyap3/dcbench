@@ -79,7 +79,8 @@ function block(title: string, lines: string[]): void {
 // — the later behavior-graded round (C6) also ran at the xxl tier, and
 // mixing rounds silently changed this table (internal-review catch).
 const ROUND6 = (r: Run) => r.ts >= "2026-12-29T19:00" && r.ts < "2026-12-30T00:00";
-const ROUND7 = (r: Run) => r.ts >= "2026-12-30T12:00" && r.ts < "2026-12-31T00:00";
+const ROUND7 = (r: Run) => r.ts >= "2026-12-30T12:00" && r.ts < "2026-12-30T18:00"; // PROVISIONAL (pre-contamination-fix)
+const ROUND8 = (r: Run) => r.ts >= "2026-12-30T18:00" && r.ts < "2026-12-31T00:00"; // clean harness
 const latestIn = (task: string, cfg: string, tier: string, win: (r: Run) => boolean, n: number): Run[] =>
   valid
     .filter((r) => r.taskId === task && r.config === cfg && r.corpusTier === tier && win(r))
@@ -116,7 +117,7 @@ const latestIn = (task: string, cfg: string, tier: string, win: (r: Run) => bool
     let cost = 0, costN = 0;
     const cells: string[] = [];
     for (const t of tasks) {
-      const all = latestIn(t, cfg, "xxl", ROUND7, 99);
+      const all = latestIn(t, cfg, "xxl", ROUND8, 99);
       if (!all.length) continue;
       const r = all[all.length - 1]; // latest for scores
       // Cost: mean of the cell's recorded costs in-window (a relaunched run
@@ -128,7 +129,7 @@ const latestIn = (task: string, cfg: string, tier: string, win: (r: Run) => bool
     }
     lines.push(`${cfg}: ${cells.join(" | ")} | mean cost $${costN ? (cost / costN).toFixed(2) : "—"}`);
   }
-  block("C2b · ~1,5xx rung — ROUND 7 behavior-graded (common tasks 005+008, costs)", lines);
+  block("C2b · ~1,5xx rung — ROUND 8 clean behavior-graded (common tasks 005+008, costs; Round 7 is provisional, see C6 timestamps)", lines);
 }
 
 // C3 — xl (~506) variance: n up to 3 per cell, means + spread
