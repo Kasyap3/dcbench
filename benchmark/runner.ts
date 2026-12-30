@@ -127,6 +127,13 @@ export function createWorktree(repoPath: string): Worktree {
     stdio: "pipe",
   }).trim();
 
+  // Contamination guard (internal review finding): the checkout used to
+  // include benchmark/ — i.e. the grader's regexes, task rubrics, and the
+  // published reference results. An agent could read the answer key. Strip
+  // it from the worktree; scoring never reads these from the worktree, and
+  // expectedFiles/grep targets all live under src/.
+  fs.rmSync(path.join(worktreePath, "benchmark"), { recursive: true, force: true });
+
   console.log(`Created worktree at ${worktreePath} (base ${baseSha.slice(0, 10)})`);
   return { path: worktreePath, baseSha };
 }
