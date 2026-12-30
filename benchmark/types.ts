@@ -105,6 +105,8 @@ export interface TaskRunResult {
   briefSpec?: unknown;
   /** Config "B" only: wall-clock ms spent in submit -> poll -> confirm. */
   briefSpecDurationMs?: number;
+  /** Config B provenance: workspace decision count at run time (corpus is server-side state). */
+  workspaceDecisionCount?: number;
   /** Behavior-level (functional) check results — separate layer, see tasks.ts. */
   functionalResults?: GotchaResult[];
   functionalEarned?: number;

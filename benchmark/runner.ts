@@ -423,8 +423,30 @@ async function runTask(
   let briefSessionId: string | undefined;
   let briefSpec: unknown;
   let briefSpecDurationMs: number | undefined;
+  let workspaceDecisionCount: number | undefined;
 
   if (config === "B") {
+    // Provenance (internal-review finding): B's corpus is server-side state,
+    // not a flag — record the workspace's decision count at run time so every
+    // result is attributable to an exact corpus size.
+    try {
+      let count = 0;
+      for (let offset = 0; ; offset += 100) {
+        const res = await fetch(
+          `${options.briefApiUrl}/api/v1/decisions?limit=100&offset=${offset}`,
+          { headers: { Authorization: `Bearer ${options.briefApiKey}` } },
+        );
+        if (!res.ok) break;
+        const page = ((await res.json()) as { decisions?: unknown[] }).decisions ?? [];
+        count += page.length;
+        if (page.length < 100) { workspaceDecisionCount = count; break; }
+        if (offset > 20000) break;
+      }
+      if (workspaceDecisionCount !== undefined) {
+        console.log(`  [corpus] workspace holds ${workspaceDecisionCount} decisions`);
+      }
+    } catch { /* non-fatal provenance */ }
+
     // Full build flow: ask Brief for an approved spec FIRST. If this fails,
     // report the failure — do not silently fall back to the lookup-only
     // CLAUDE.md, which would misrepresent what actually ran.
@@ -607,6 +629,7 @@ async function runTask(
     briefSessionId,
     briefSpec,
     briefSpecDurationMs,
+    workspaceDecisionCount,
     functionalResults: functionalResults.length ? functionalResults : undefined,
     functionalEarned: functionalResults.length ? functionalEarned : undefined,
     functionalMax: functionalResults.length ? functionalMax : undefined,

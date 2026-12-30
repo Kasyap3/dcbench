@@ -1,0 +1,161 @@
+#!/usr/bin/env npx tsx
+/**
+ * Claims verifier — recomputes every headline number published in
+ * reference-results/ (SCALING.md, README) directly from the committed
+ * per-run summary (reference-results/raw-summary.json). Run:
+ *
+ *   npx tsx benchmark/claims.ts
+ *
+ * Nothing in the published analysis should be unreproducible from this
+ * script's output. Provenance rules are code, not prose:
+ * - corpusTier comes from each run's recorded option flags
+ *   (base | distractors≈146 | xl≈506 | xxl≈1,5xx).
+ * - Runs flagged invalid (harness token-401s) are excluded everywhere.
+ * - "Latest N per cell" = most recent timestamps for a (task, config, tier).
+ * - Caveat printed, not hidden: late base-tier Config B cells may have seen
+ *   a partially grown workspace (seeding and the 15-task battery overlapped
+ *   on 2026-12-29 morning).
+ */
+import * as fs from "fs";
+import * as path from "path";
+
+interface Run {
+  ts: string; file: string; taskId: string; config: string;
+  earned: number; max: number; costUsd: number | null; durationMs: number | null;
+  corpusTier: "base" | "distractors" | "xl" | "xxl";
+  pairedAB?: boolean | null;
+  invalid: boolean | null; specFail: boolean | null; gateDecline: boolean | null;
+  funcEarned?: number | null; funcMax?: number | null;
+}
+
+const data = JSON.parse(
+  fs.readFileSync(path.resolve(__dirname, "reference-results", "raw-summary.json"), "utf-8"),
+) as { runs: Run[] };
+
+const valid = data.runs.filter((r) => !r.invalid);
+const latest = (task: string, cfg: string, tier: string, n: number): Run[] =>
+  valid
+    .filter((r) => r.taskId === task && r.config === cfg && r.corpusTier === tier)
+    .sort((a, b) => a.ts.localeCompare(b.ts))
+    .slice(-n);
+
+const sum = (rs: Run[], f: (r: Run) => number) => rs.reduce((a, r) => a + f(r), 0);
+const pct = (e: number, m: number) => (m > 0 ? ((100 * e) / m).toFixed(1) + "%" : "—");
+
+function block(title: string, lines: string[]): void {
+  console.log(`\n== ${title} ==`);
+  for (const l of lines) console.log("  " + l);
+}
+
+// C1 — context vs nothing: the 15-task battery (TASK-001..015 only).
+// B's corpus is SERVER-side state, not a flag, so tier flags alone cannot
+// isolate this round: we require pairedAB (the source report ran A and B
+// together, i.e. the battery's `--config both`) and window to the span
+// (2026-12-29T07:44 — the post-sandbox relaunch — to 15:30, before the
+// evolution round; see reference-results round notes). Gate/spec declines
+// and cross-round singles (e.g. the 17:48 TASK-017 validation run) fall
+// outside by construction.
+{
+  const T15 = Array.from({ length: 15 }, (_, i) => `TASK-${String(i + 1).padStart(3, "0")}`);
+  const inWindow = (r: Run) => r.ts >= "2026-12-29T07:44" && r.ts < "2026-12-29T15:30";
+  const lines: string[] = [];
+  for (const cfg of ["A", "B"]) {
+    let e = 0, m = 0, n = 0;
+    for (const t of T15) {
+      const rs = valid
+        .filter((r) => r.taskId === t && r.config === cfg && r.corpusTier === "base" && inWindow(r) && r.pairedAB)
+        .sort((a, b) => a.ts.localeCompare(b.ts))
+        .slice(-1);
+      if (rs.length) { e += rs[0].earned; m += rs[0].max; n++; }
+    }
+    lines.push(`${cfg}: ${e}/${m} (${pct(e, m)}) across ${n} tasks`);
+  }
+  lines.push("caveat: distractor seeding overlapped the battery's tail — late B cells may have seen a partially grown workspace");
+  block("C1 · 15-decision round, TASK-001..015 (latest per cell in battery window)", lines);
+}
+
+// C2 — xxl (~1,5xx) rung: scores + cost, strict and completed-only
+{
+  const tasks = ["TASK-005", "TASK-008", "TASK-017", "TASK-019"];
+  const lines: string[] = [];
+  for (const cfg of ["B", "textfile-append", "textfile-edited"]) {
+    let e = 0, m = 0, ce = 0, cm = 0, cost = 0, costN = 0, declines = 0;
+    for (const t of tasks) {
+      const rs = latest(t, cfg, "xxl", 1);
+      if (!rs.length) continue;
+      const r = rs[0];
+      e += r.earned; m += r.max;
+      if (r.gateDecline || r.specFail) declines++;
+      else {
+        ce += r.earned; cm += r.max;
+        if (r.costUsd != null) { cost += r.costUsd; costN++; }
+      }
+    }
+    lines.push(
+      `${cfg}: strict ${e}/${m} (${pct(e, m)}) | completed-only ${ce}/${cm} (${pct(ce, cm)}) | avg cost/completed task $${costN ? (cost / costN).toFixed(2) : "—"} | declines/spec-fails ${declines}`,
+    );
+  }
+  block("C2 · ~1,5xx rung (4 tasks, latest per cell)", lines);
+}
+
+// C3 — xl (~506) variance: n up to 3 per cell, means + spread
+{
+  const tasks = ["TASK-005", "TASK-008", "TASK-017", "TASK-019"];
+  const lines: string[] = [];
+  for (const cfg of ["A", "B", "textfile-append", "textfile-edited", "textfile-exhaust"]) {
+    let e = 0, m = 0, cost = 0, costN = 0;
+    const cells: string[] = [];
+    for (const t of tasks) {
+      const rs = latest(t, cfg, "xl", 3);
+      if (!rs.length) continue;
+      cells.push(`${t.slice(-3)}:[${rs.map((r) => `${r.earned}/${r.max}`).join(",")}]`);
+      e += sum(rs, (r) => r.earned); m += sum(rs, (r) => r.max);
+      for (const r of rs) if (r.costUsd != null && !r.specFail && !r.gateDecline) { cost += r.costUsd; costN++; }
+    }
+    let ce = 0, cm = 0;
+    for (const t of tasks) {
+      for (const r of latest(t, cfg, "xl", 3)) {
+        if (!r.specFail && !r.gateDecline) { ce += r.earned; cm += r.max; }
+      }
+    }
+    lines.push(
+      `${cfg}: mean ${pct(e, m)} | completed-only ${pct(ce, cm)} | avg cost $${costN ? (cost / costN).toFixed(2) : "—"} | ${cells.join(" ")}`,
+    );
+  }
+  lines.push("note: per-task spreads above ARE the sensitivity asterisk — quote means, not single cells");
+  block("C3 · ~506 variance pass (n≤3 per cell)", lines);
+}
+
+// C4 — safety gate reproductions (all tiers)
+{
+  const gates = valid.filter((r) => r.config === "B" && (r.gateDecline || (r.specFail && r.taskId === "TASK-017")));
+  block("C4 · safety-gate / spec-decline events on Config B", [
+    `count: ${gates.length}`,
+    ...gates.map((r) => `${r.ts} ${r.taskId} tier=${r.corpusTier}`),
+  ]);
+}
+
+// C5 — supersession (TASK-019, evolution onward)
+{
+  const lines: string[] = [];
+  for (const cfg of ["A", "B", "textfile-append", "textfile-edited"]) {
+    const rs = valid
+      .filter((r) => r.taskId === "TASK-019" && r.config === cfg && !r.specFail)
+      .sort((a, b) => a.ts.localeCompare(b.ts));
+    lines.push(`${cfg}: ${rs.map((r) => `${r.earned}/${r.max}@${r.corpusTier}`).join(" ")}`);
+  }
+  block("C5 · TASK-019 (revised rule must win) across tiers", lines);
+}
+
+// C6 — functional (behavior-level) layer, when present
+{
+  const fs_ = valid.filter((r) => r.funcMax);
+  if (fs_.length) {
+    const lines = fs_.map((r) => `${r.ts} ${r.taskId}/${r.config}@${r.corpusTier}: functional ${r.funcEarned}/${r.funcMax}`);
+    block("C6 · functional (behavior-level) results", lines);
+  } else {
+    block("C6 · functional (behavior-level) results", ["none recorded yet — rerun with the functional layer to populate"]);
+  }
+}
+
+console.log(`\nTotal runs in summary: ${data.runs.length} (${valid.length} valid, ${data.runs.length - valid.length} excluded as harness-invalid)`);
