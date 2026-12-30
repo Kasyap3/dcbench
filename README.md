@@ -237,7 +237,7 @@ npx tsx benchmark/run.ts --dry-run
 
 ## Reference Results
 
-`benchmark/reference-results/` contains the maintainers' own runs on this repaired harness — five rounds across corpus sizes (15 → 139 → ~506 decisions), configs (A, B, and three text-file styles including a realistic organizational-exhaust dump), and decision evolution — **including the rounds Brief lost**, with raw and criteria-corrected numbers, per-task costs, and every caveat stated. Compare your runs against those before assuming either a bug or a result.
+`benchmark/reference-results/` contains the maintainers' own runs on this repaired harness — see [`benchmark/REPRODUCING.md`](benchmark/REPRODUCING.md) for exact steps to reproduce every round, and [`benchmark/reference-results/SCALING.md`](benchmark/reference-results/SCALING.md) for the measured crossover analysis (where a text file stops being competitive and why). The reference results span — five rounds across corpus sizes (15 → 139 → ~506 decisions), configs (A, B, and three text-file styles including a realistic organizational-exhaust dump), and decision evolution — **including the rounds Brief lost**, with raw and criteria-corrected numbers, per-task costs, and every caveat stated. Compare your runs against those before assuming either a bug or a result.
 
 ## Per-Decision Results
 
