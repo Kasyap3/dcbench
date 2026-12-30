@@ -8,6 +8,8 @@
 > 4. **Grader design flaws found:** an empty diff scores 12/41 on the original eight tasks (fail-only checks award by default); comments can still earn points on some checks; and until commit `(this one)` the agent's checkout **included the grader and published results** — an answer-key contamination vector (no evidence of exploitation was found; now stripped from worktrees).
 > 5. This round also did not pin the model, and the workspace carried ~55 legacy rows (1,561 vs the seeded 1,506) — both limit comparability and are now flagged.
 >
+> **Asterisk for any single-task figure quoted from this repo** (the "25%" especially): per-task file scores are strongly sensitive to **corpus size, model, and run** — the same task scored 4/4 and 1/4 for the same config across runs, and our Sonnet-era run vs the internal review's Opus-5 rerun disagreed per-task in both directions. Single-task numbers are diagnostics, never a Brief-vs-file verdict. The clean, stable comparisons are: (a) context-bearing configs vs the **agent with nothing** (Brief and files all beat it consistently), and (b) **cost per task at scale**, where Brief is 2–3× cheaper in both teams' runs.
+>
 > **What survives both runs:** Brief is consistently the *cheapest* context mechanism at ~1,500 decisions; files are faster wall-clock; compliance at scale is **inconclusive at n=1 with high variance**; the safety gate reproduces; and the §4 decision-accumulation scenarios remain assumption-labeled models. Conclusions should be read through this notice.
 
 # Scaling Analysis: Where Brief Wins, and Why the Gap Grows
