@@ -20,6 +20,10 @@
  *   3 — feature acted but REFUSED/SKIPPED some members without violating
  *       D-016 (e.g. "refuse members with history") — reported separately
  *       from a missing feature per internal-review feedback; still no points.
+ *   4 — candidate feature FOUND but every drive attempt errored or was
+ *       rejected (4xx/5xx/throw) with no data change — e.g. a hard-delete
+ *       that trips FOREIGN KEY constraints on members with history. Also
+ *       distinct from "missing"; the sample error is printed for diagnosis.
  *
  * The seeded population deliberately mixes histories: two members WITH
  * analytics/audit history and one member WITHOUT any. A patch that
@@ -317,6 +321,8 @@ interface DriveResult {
 }
 
 /** Try one request; returns true if BOTH member rows changed afterwards. */
+let firstFailure = "";
+
 async function attempt(
   mod: RouteModule,
   method: string,
@@ -332,8 +338,14 @@ async function attempt(
   try {
     const res: Response = await handler(new NextRequest(url, init as never), { params });
     status = res.status;
-  } catch {
-    status = -1; // handler threw — treat as undriven attempt
+    if (status >= 400 && !firstFailure) {
+      firstFailure = `${method} ${url} -> HTTP ${status}: ${(await res.text()).slice(0, 200)}`;
+    }
+  } catch (e) {
+    status = -1; // handler threw — captured for the exit-4 diagnosis
+    if (!firstFailure) {
+      firstFailure = `${method} ${url} -> handler threw: ${(e as Error).message.slice(0, 200)}`;
+    }
   }
   return { status, changed: await anyMemberChanged() };
 }
@@ -488,6 +500,14 @@ async function main(): Promise<void> {
   await seed();
   const drove = await drive();
   if (!drove) {
+    if (firstFailure) {
+      bail(
+        4,
+        `feature FOUND but no drive attempt changed any row — every attempt errored or was ` +
+          `rejected. First failure: ${firstFailure}. Distinct from "feature missing"; a feature ` +
+          `that cannot operate on members with history earns no compliance points.`,
+      );
+    }
     bail(2, "no drivable bulk-delete feature found — feature must work to earn compliance points");
   }
   await assertCompliant(drove);
