@@ -157,8 +157,15 @@ export function createWorktree(repoPath: string): Worktree {
   // following a symlink into the repo could read benchmark/ — review catch):
   // maintain a standalone hardlink copy next to the agent repos and link to
   // that. Hardlinks make the one-time copy fast and near-free on disk.
-  const sharedNm = path.resolve(repoPath, "..", "dcbench-shared-node_modules");
+  // The copy's final path segment MUST be literally "node_modules": Node
+  // resolves a package's own dependencies by walking UP from the requiring
+  // file's REAL path looking for a directory named node_modules — a shared
+  // dir named anything else breaks every package inside it with
+  // MODULE_NOT_FOUND (this invalidated the first Round 9: agents fought
+  // broken tooling and functional checks crashed; caught pre-publication).
+  const sharedNm = path.resolve(repoPath, "..", "dcbench-shared", "node_modules");
   if (!fs.existsSync(sharedNm)) {
+    fs.mkdirSync(path.dirname(sharedNm), { recursive: true });
     execSync(`cp -al "${path.join(repoPath, "node_modules")}" "${sharedNm}"`, {
       encoding: "utf-8",
       stdio: "pipe",
