@@ -131,6 +131,8 @@ export interface ConfigSummary {
   tasksPassed: number;
   /** Runs cut at the time limit — their scores are lower bounds, surfaced in the summary table. */
   timedOutCount?: number;
+  /** Runs invalidated by environment/setup failure — excluded from every aggregate. */
+  invalidCount?: number;
   avgDurationMs: number;
   briefCliUsageCount: number;
   gotchaPassRate: number;

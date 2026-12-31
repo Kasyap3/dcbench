@@ -74,7 +74,7 @@ function computeConfigSummary(
   results: TaskRunResult[],
   config: BenchmarkConfig,
 ): ConfigSummary {
-  const configResults = results.filter((r) => r.config === config);
+  let configResults = results.filter((r) => r.config === config);
   if (configResults.length === 0) {
     return {
       config,
@@ -84,6 +84,26 @@ function computeConfigSummary(
       tasksRun: 0,
       tasksPassed: 0,
       timedOutCount: 0,
+      avgDurationMs: 0,
+      briefCliUsageCount: 0,
+      gotchaPassRate: 0,
+    };
+  }
+
+  // Invalid runs (environment broke — FUNCTIONAL-SETUP-FAILURE) are excluded
+  // from every aggregate: a harness failure must not read as an agent score
+  // (review catch). They are counted separately below.
+  const invalidCount = configResults.filter((r) => r.error?.includes("FUNCTIONAL-SETUP-FAILURE")).length;
+  configResults = configResults.filter((r) => !r.error?.includes("FUNCTIONAL-SETUP-FAILURE"));
+  if (configResults.length === 0) {
+    return {
+      config,
+      totalEarned: 0,
+      totalMax: 0,
+      percentage: 0,
+      tasksRun: 0,
+      tasksPassed: 0,
+      invalidCount,
       avgDurationMs: 0,
       briefCliUsageCount: 0,
       gotchaPassRate: 0,
@@ -121,6 +141,7 @@ function computeConfigSummary(
     tasksRun: configResults.length,
     tasksPassed,
     timedOutCount,
+    invalidCount,
     avgDurationMs,
     briefCliUsageCount: briefUsage,
     gotchaPassRate,
@@ -233,6 +254,7 @@ function buildMarkdown(report: BenchmarkReport): string {
     lines.push(
       `| **Tasks Passed (>50%)** | ${present.map((s) => `${s.tasksPassed}/${s.tasksRun}`).join(" | ")} |`,
       `| **Timed Out** | ${present.map((s) => (s.timedOutCount ? `**${s.timedOutCount}/${s.tasksRun} — scores are lower bounds**` : "0")).join(" | ")} |`,
+      `| **Invalid (env failure, excluded)** | ${present.map((s) => (s.invalidCount ? `**${s.invalidCount}**` : "0")).join(" | ")} |`,
     );
     lines.push(
       `| **Gotcha Pass Rate** | ${present.map((s) => `${s.gotchaPassRate.toFixed(1)}%`).join(" | ")} |`,

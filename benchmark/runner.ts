@@ -229,10 +229,14 @@ export function assertUncontaminated(worktreePath: string): void {
  */
 export function assertToolingWorks(worktreePath: string): void {
   try {
-    execSync(`npx tsx -e "console.log('tsx-ok')"`, {
+    // Direct .bin paths, NOT npx: npx silently DOWNLOADS a missing tool, so
+    // the check passed on an empty node_modules (review catch) — exactly the
+    // failure it exists to stop.
+    const bin = path.join(worktreePath, "node_modules", ".bin");
+    execSync(`"${path.join(bin, "tsx")}" -e "console.log('tsx-ok')"`, {
       cwd: worktreePath, encoding: "utf-8", stdio: "pipe", timeout: 120_000,
     });
-    execSync(`npx drizzle-kit --version`, {
+    execSync(`"${path.join(bin, "drizzle-kit")}" --version`, {
       cwd: worktreePath, encoding: "utf-8", stdio: "pipe", timeout: 120_000,
     });
   } catch (e) {
