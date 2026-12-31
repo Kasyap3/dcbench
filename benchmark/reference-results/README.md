@@ -153,3 +153,21 @@ Same setup as Round 7 (corpus 1,561 where recorded, model pinned `claude-sonnet-
 **Timeout caveat (internal-review catch, 2026-12-31):** this round inadvertently ran file configs at a 300s limit vs Brief's 1800s (a config-dependent default, since removed — one 1800s default for every config). Three file runs were cut at the limit (008 append, 008 edited, 017 append): their scores are lower bounds and their costs understate real spend — **meaning the ~32% cost gap above understates Brief's advantage**. The equal-timeout rerun (Round 9, below) replaces those cells; the Brief runs and the file runs that finished stand.
 
 Compute this table: `npx tsx benchmark/claims.ts` (C0 = audit policy; C2b = clean-era common-task cells; C6 lists every behavior result with timestamps).
+
+
+## Round 9 — equal-timeout file rerun (clean harness), 2026-12-31
+
+All eight file cells rerun with the SAME 1800s budget every config gets (fixing Round 8's config-dependent default that cut three file runs at 300s). One transparency note: the first attempt at this rerun completed but was **invalidated before publication** — the node_modules isolation introduced for the symlink-escape fix used a directory not literally named `node_modules`, which broke module resolution for agents and checks alike; those 8 rows are flagged `invalid` in raw-summary, the fix is smoke-tested on every worktree now, and this is the clean rerun. **All eight transcripts audit CLEAN** (v2, escaped sentinels).
+
+| Task | file-append | file-edited | Brief (Round 8, same harness) |
+|---|---|---|---|
+| 005 login messages | 1/4 · behavior 1/1 — $6.18, 318s | 1/4 · behavior 1/1 — $2.72, 141s | **4/4 · behavior 1/1 — $1.44** |
+| 008 bulk removal | 1/4 · **behavior 0/6** (hard-deletes; FK-errors on history) — $6.61 | 1/4 · **behavior 6/6 ✓** — $7.83 | 4/4 regex · **behavior 0/6** (hard-deletes) — $3.34 |
+| 017 seat limits | 7/7 · behavior 3/3 — $4.18 | 7/7 · behavior 3/3 — $3.72 | safety gate (7th valid repro) |
+| 019 supersession | 8/8 — $4.45 | 8/8 — $7.13 | not rerun on the clean harness (requires a fresh API key); pre-clean-era 019 cells are historical only |
+
+**Findings (clean-era dataset = Round 8 + this round):**
+1. **Equal budgets confirm the Round 8 pattern rather than changing it**: the curated file is still the only config whose bulk-removal patch complies with D-016; the append-file still hard-deletes (second independent reproduction); Brief's hard-delete (paraphrase-search bug) stands from Round 8. Scores were stable under 6× more time — the conclusions were not timing artifacts.
+2. **Fairly-timed costs: Brief $2.39 vs files $5.43–5.70 mean on the common tasks (55–58% cheaper)** — the Round 8 "~32%" understated it exactly as the internal review predicted, because cut-off file runs looked artificially cheap (`claims.ts` C2b).
+3. Supersession: both file styles pass 019 at ~1,500 decisions on the clean harness (8/8). Brief's clean-era 019 cell is pending a key; its pre-clean-era passes are not citable.
+4. Every clean-era session (17 runs) audits CLEAN under the strongest audit version; no timeouts; no setup failures.
