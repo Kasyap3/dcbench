@@ -32,7 +32,7 @@ Reports land in `benchmark/results/` (gitignored) as JSON + markdown, with per-c
 ## 2. Sharp edges we hit (so you don't lose a day)
 
 - **Run ONE benchmark invocation at a time** — parallel invocations race on git's worktree lock.
-- **Tokens expire mid-run.** The harness self-heals 401s via `brief token --refresh`, but start each long batch with a fresh `brief token`; if `brief token` returns empty under rapid repeated calls, wait a few seconds and retry — or pass `--brief-api-key=$(brief token)` explicitly per invocation.
+- **Tokens expire mid-run.** The harness self-heals 401s via `brief token --refresh`, but start each long batch with a fresh `brief token`; if `brief token` returns empty under rapid repeated calls, wait a few seconds and retry — or pass `--brief-api-url https://app.briefhq.ai --brief-api-key=$(brief token)` explicitly per invocation (Config B requires BOTH flags when the env vars are unset — the key alone fails the pre-flight check).
 - **Config B on TASK-017 will refuse**: Brief's complexity gate hard-stops unattended migration-touching work ("requires human review"). That's by design; score it under either treatment documented in the reference results. The session API reports it only as "parked" — the harness surfaces the underlying decline reason.
 - **Seeding is idempotent** (paginated existence checks) — safe to re-run; expect `exit 1` with "N failed" for the 5 research signals (a documented API evidence requirement, non-blocking: nothing scores signals).
 - **`brief init` codebase-pack upload may 403** depending on workspace policy; Config B then runs with code-blind specs (ours did — documented; it handicaps B, not the files).

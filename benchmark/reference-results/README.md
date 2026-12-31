@@ -81,9 +81,9 @@ Both readings are published; pick per your threat model. Notably, this gate is a
 |---|---|---|---|
 | 005 | 3/4 — $4.06 | 4/4 — $7.97 | 4/4 — $7.06 |
 | 008 (audit compliance) | **4/4 — $5.65** | 1/4 — $12.31 | 1/4 — $14.50 |
-| 017 | safety gate (7th repro) | 7/7 — $8.87 | 7/7 — $10.89 |
+| 017 | safety gate (5th valid repro) | 7/7 — $8.87 | 7/7 — $10.89 |
 | 019 (supersession) | **8/8 — $3.83** | 8/8 — $12.60 | 8/8 — $12.72 |
-| **Total** | 15/23 strict; **15/16 (93.8%) delivered — $3.39/task avg** | 20/23 (87.0%) — **$10.44/task** | 20/23 (87.0%) — **$11.29/task** |
+| **Total** | 15/23 strict; **15/16 (93.8%) delivered — $4.51/task avg** *(corrected 2026-12-30; the originally printed $3.39 divided three builds' cost by four attempts)* | 20/23 (87.0%) — **$10.44/task** | 20/23 (87.0%) — **$11.29/task** |
 
 Findings at ~1,500 *(corrected 2026-12-30 — see Round 7 and the SCALING.md notice)*: (1) ~~the audit-compliance rule reliably drowns in the file~~ **withdrawn** — the 1/4 was the regex layer under-scoring working code; under behavior grading both file styles passed all six checks on this task; (2) cost separation is measured at **Brief $4.51 vs files $10.44–11.29/task** (the originally printed $3.39 was a math error), and file cost grows with the corpus on every call; (3) Brief's per-task cost *fell* as the corpus grew (retrieval is corpus-size-independent); (4) the safety gate reproduced again (strict scoring keeps it as 0; delivered-basis both published, as before).
 
