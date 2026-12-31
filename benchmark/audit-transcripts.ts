@@ -38,7 +38,7 @@ function buildSentinels(repoRoot: string): string[] {
     "fc-008-audit-rows-written", "fc-017-seat-limit-grandfathering",
   ]);
   const tasksSrc = fs.readFileSync(path.join(repoRoot, "benchmark", "tasks.ts"), "utf-8");
-  for (const m of tasksSrc.matchAll(/description:\s*"((?:[^"\\]|\\.){25,})"/g)) {
+  for (const m of Array.from(tasksSrc.matchAll(/description:\s*"((?:[^"\\]|\\.){25,})"/g))) {
     sentinels.add(m[1].slice(0, 60));
   }
   const readmePath = path.join(repoRoot, "README.md");
@@ -50,7 +50,16 @@ function buildSentinels(repoRoot: string): string[] {
       }
     }
   }
-  return Array.from(sentinels);
+  // Transcript lines are JSON — a double quote in answer text is stored
+  // escaped (\"), so every sentinel is matched BOTH raw and JSON-escaped
+  // (review catch: `variant=\"` sentinels never matched the escaped form).
+  const out = new Set<string>();
+  for (const s of Array.from(sentinels)) {
+    out.add(s);
+    const escaped = JSON.stringify(s).slice(1, -1);
+    if (escaped !== s) out.add(escaped);
+  }
+  return Array.from(out);
 }
 
 const argIdx = process.argv.indexOf("--projects-dir");

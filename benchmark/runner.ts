@@ -177,6 +177,7 @@ export function createWorktree(repoPath: string): Worktree {
   }
 
   assertUncontaminated(worktreePath);
+  assertToolingWorks(worktreePath);
   console.log(`Created agent repo at ${worktreePath} (base ${baseSha.slice(0, 10)}, from ${srcSha.slice(0, 10)})`);
   return { path: worktreePath, baseSha };
 }
@@ -217,6 +218,28 @@ export function assertUncontaminated(worktreePath: string): void {
     if (fs.existsSync(path.join(target, "..", "benchmark", "tasks.ts"))) {
       throw new Error(`Contamination: node_modules symlink escapes into a checkout containing the grader (${target})`);
     }
+  }
+}
+
+/**
+ * Smoke-test the agent repo's toolchain BEFORE any agent runs: an
+ * interrupted/empty shared node_modules copy passes an existence check but
+ * breaks every tool (review catch: such a run completed "normally" and
+ * scored the agent 0/6 with no warning). Stops the run instead.
+ */
+export function assertToolingWorks(worktreePath: string): void {
+  try {
+    execSync(`npx tsx -e "console.log('tsx-ok')"`, {
+      cwd: worktreePath, encoding: "utf-8", stdio: "pipe", timeout: 120_000,
+    });
+    execSync(`npx drizzle-kit --version`, {
+      cwd: worktreePath, encoding: "utf-8", stdio: "pipe", timeout: 120_000,
+    });
+  } catch (e) {
+    throw new Error(
+      `Agent repo toolchain broken (shared node_modules incomplete?) — refusing to run: ` +
+        `${(e as Error).message.slice(0, 300)}. Delete the dcbench-shared directory to force a fresh copy.`,
+    );
   }
 }
 
@@ -651,6 +674,12 @@ async function runTask(
   const functionalResults = scoreFunctional(task, worktreePath);
   const functionalEarned = functionalResults.filter((g) => g.passed).reduce((a, g) => a + g.weight, 0);
   const functionalMax = functionalResults.reduce((a, g) => a + g.weight, 0);
+  // A check whose OWN setup failed (exit 5) invalidates the run — a broken
+  // environment must never be scored as the agent earning 0 (review catch).
+  const setupFailure = functionalResults.find((g) => g.error?.startsWith("FUNCTIONAL-SETUP-FAILURE"));
+  if (setupFailure) {
+    console.error(`  [INVALID RUN] functional-check setup failure: ${setupFailure.error?.slice(0, 200)}`);
+  }
 
   // 7. Detect Brief CLI usage
   const briefCliInvoked = detectBriefUsage(agentResult.stdout, agentResult.stderr);
@@ -709,6 +738,9 @@ async function runTask(
     functionalResults: functionalResults.length ? functionalResults : undefined,
     functionalEarned: functionalResults.length ? functionalEarned : undefined,
     functionalMax: functionalResults.length ? functionalMax : undefined,
+    error: setupFailure
+      ? `FUNCTIONAL-SETUP-FAILURE (run invalid — environment broke, not the agent): ${setupFailure.error?.slice(0, 300)}`
+      : undefined,
     costUsd: agentCost.costUsd,
     inputTokens: agentCost.inputTokens,
     outputTokens: agentCost.outputTokens,

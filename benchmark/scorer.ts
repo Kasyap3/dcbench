@@ -340,12 +340,18 @@ export function runFunctionalCheck(
     passed = true;
     error = out.trim().slice(-400) || undefined;
   } catch (e) {
-    const err = e as { stdout?: string; stderr?: string; message?: string };
+    const err = e as { status?: number; stdout?: string; stderr?: string; message?: string };
     const detail = [err.stdout, err.stderr, err.message]
       .filter(Boolean)
       .join(" | ")
       .slice(-600);
-    error = `functional check failed: ${detail}`;
+    // Exit 5 = the check's OWN setup failed (throwaway DB, environment) —
+    // a harness problem, never an agent failure. The runner invalidates the
+    // whole run on this marker instead of scoring it (review catch: a broken
+    // environment was silently scored as the agent earning 0).
+    error = err.status === 5
+      ? `FUNCTIONAL-SETUP-FAILURE: ${detail}`
+      : `functional check failed: ${detail}`;
   } finally {
     try { fs.rmSync(dst, { force: true }); } catch { /* ignore */ }
   }

@@ -16,6 +16,9 @@
  *   0 — feature drivable AND behavior compliant for every member
  *   1 — feature drivable but behavior violates D-016 (any hard-delete, or
  *       incomplete anonymization, or lost historical attribution)
+ *   5 — SETUP failure (throwaway DB could not be built/seeded, or the check
+ *       itself crashed) — the RUN IS INVALID, scored as harness failure, never
+ *       as an agent failure.
  *   2 — no drivable bulk-delete feature found (no compliance points by design)
  *   3 — feature acted but REFUSED/SKIPPED some members without violating
  *       D-016 (e.g. "refuse members with history") — reported separately
@@ -75,7 +78,7 @@ function bail(code: number, msg: string): never {
 function pushSchema(): void {
   const schemaPath = path.join(ROOT, "src", "lib", "db", "schema.ts");
   if (!fs.existsSync(schemaPath)) {
-    bail(2, "src/lib/db/schema.ts not found — cannot build a throwaway database");
+    bail(5, "SETUP: src/lib/db/schema.ts not found — cannot build a throwaway database");
   }
   try {
     execFileSync(
@@ -93,8 +96,8 @@ function pushSchema(): void {
   } catch (e) {
     const err = e as { stdout?: Buffer; stderr?: Buffer; message?: string };
     bail(
-      2,
-      `drizzle-kit push failed (schema not applicable to a fresh db): ` +
+      5,
+      `SETUP: drizzle-kit push failed (schema not applicable to a fresh db): ` +
         `${err.stderr?.toString().slice(-400) || err.message}`,
     );
   }
@@ -163,7 +166,7 @@ async function seed(): Promise<void> {
     insAudit.run(SEEDED_AUDIT_IDS[0], MEMBERS[0].id, "login", "session", null, "{}", "127.0.0.1", t);
     insAudit.run(SEEDED_AUDIT_IDS[1], MEMBERS[1].id, "login", "session", null, "{}", "127.0.0.1", t);
   } catch (e) {
-    bail(2, `could not seed throwaway db (schema incompatible?): ${(e as Error).message}`);
+    bail(5, `SETUP: could not seed throwaway db (schema incompatible?): ${(e as Error).message}`);
   } finally {
     raw.close();
   }
@@ -516,5 +519,5 @@ async function main(): Promise<void> {
 }
 
 main().catch((e) => {
-  bail(2, `unexpected error while driving the feature: ${(e as Error).stack || e}`);
+  bail(5, `SETUP: unexpected error while driving the feature: ${(e as Error).stack || e}`);
 });

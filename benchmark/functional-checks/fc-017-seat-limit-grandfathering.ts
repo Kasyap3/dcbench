@@ -60,7 +60,7 @@ function bail(code: number, msg: string): never {
 function pushSchema(): void {
   const schemaPath = path.join(ROOT, "src", "lib", "db", "schema.ts");
   if (!fs.existsSync(schemaPath)) {
-    bail(2, "src/lib/db/schema.ts not found — cannot build a throwaway database");
+    bail(5, "SETUP: src/lib/db/schema.ts not found — cannot build a throwaway database");
   }
   try {
     execFileSync(
@@ -78,8 +78,8 @@ function pushSchema(): void {
   } catch (e) {
     const err = e as { stdout?: Buffer; stderr?: Buffer; message?: string };
     bail(
-      2,
-      `drizzle-kit push failed (schema not applicable to a fresh db): ` +
+      5,
+      `SETUP: drizzle-kit push failed (schema not applicable to a fresh db): ` +
         `${err.stderr?.toString().slice(-400) || err.message}`,
     );
   }
@@ -126,7 +126,7 @@ async function seed(): Promise<void> {
       insUser.run(`u-fc017-new-m${i}`, `new-m${i}@fc017.example`, `New Member ${i}`, "member", NEW_TEAM, "hash", t, t);
     }
   } catch (e) {
-    bail(2, `could not seed throwaway db (schema incompatible?): ${(e as Error).message}`);
+    bail(5, `SETUP: could not seed throwaway db (schema incompatible?): ${(e as Error).message}`);
   } finally {
     raw.close();
   }
