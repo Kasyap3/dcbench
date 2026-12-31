@@ -2,7 +2,7 @@
 
 > ## Transcript-audit policy — 2026-12-31
 >
-> After the grader-visibility bugs were found, **every agent session transcript was audited** for actual answer-key reads (`benchmark/**`, `README.md`, `CONTRIBUTING.md`) — method committed as `benchmark/audit-transcripts.ts`, findings as [`contamination-manifest.json`](contamination-manifest.json). Result: **39 of 172 sessions show answer-key reads, all pre-dating the Round 8 harness** — including rubric reads in the original battery, the evolution round, the ~506 variance pass, two Round 6 cells, and five of Round 7's nine sessions.
+> After the grader-visibility bugs were found, **every agent session transcript was audited** for actual answer-key reads (`benchmark/**`, `README.md`, `CONTRIBUTING.md`) — method committed as `benchmark/audit-transcripts.ts`, findings as [`contamination-manifest.json`](contamination-manifest.json). Result (audit v2 — scans tool RESULTS for answer-only sentinel text, not just commands, so repo-wide greps, `git show`, and interpreter one-liners are caught by what they returned): **48 of 176 sessions show answer-key content, all pre-dating the Round 8 harness** — including rubric reads in the original battery, the evolution round, the ~506 variance pass, two Round 6 cells, and five of Round 7's nine sessions.
 >
 > **Policy:** compliance comparisons are citable from Round 8 (clean-audited harness) onward; every earlier compliance cell is a historical **upper bound** and is retained for the record, not for comparison. Confirmed-contaminated rows are flagged in `raw-summary.json` and excluded by `claims.ts` everywhere. Unaffected by checkout contents and still citable from earlier rounds: safety-gate/spec declines (server-side, no agent involved), Brief search behavior, and costs of transcript-clean runs.
 
@@ -148,7 +148,7 @@ Same setup as Round 7 (corpus 1,561 where recorded, model pinned `claude-sonnet-
 4. **Costs:** Brief remains the cheapest config this round ($2.39 vs $3.53 mean on common tasks — ~32% cheaper), but the margin is smaller than Round 6's ($4.51 vs $10.44–11.29, 57–60%). Cost *direction* (Brief cheapest at ~1,500 decisions) has now held in every round and both teams' runs; the *magnitude* varies by round and should be quoted as a range.
 5. Safety gate: 7th valid reproduction, same task (`claims.ts` C4).
 
-**Audit status: all nine Round 8 session transcripts are CLEAN** — no reads of grader or answer-key material (`audit-transcripts.ts`).
+**Audit status: all nine Round 8 session transcripts are CLEAN under audit v2** — no grader/README sentinel text appears in any tool result, despite README.md still being present in this round's checkouts (it was removed from the harness afterward). The equal-timeout Round 9 sessions audit clean as well.
 
 **Timeout caveat (internal-review catch, 2026-12-31):** this round inadvertently ran file configs at a 300s limit vs Brief's 1800s (a config-dependent default, since removed — one 1800s default for every config). Three file runs were cut at the limit (008 append, 008 edited, 017 append): their scores are lower bounds and their costs understate real spend — **meaning the ~32% cost gap above understates Brief's advantage**. The equal-timeout rerun (Round 9, below) replaces those cells; the Brief runs and the file runs that finished stand.
 

@@ -44,7 +44,7 @@ const valid = data.runs.filter((r) => !r.invalid && !r.contaminated);
   block("C0 · transcript-audit policy", [
     "Every agent session transcript was audited for answer-key reads (benchmark/**, README.md,",
     "CONTRIBUTING.md) — method: benchmark/audit-transcripts.ts; findings: reference-results/",
-    "contamination-manifest.json (39 of 172 sessions suspect, all pre-dating the Round 8 harness).",
+    "contamination-manifest.json (v2 result-content audit: 48 of 176 sessions suspect, all pre-dating the Round 8 harness).",
     `Rows flagged contaminated here and excluded from every section below: ${tainted}.`,
     "POLICY: compliance comparisons are citable from Round 8 (clean-audited harness) onward.",
     "Pre-Round-8 compliance cells are historical upper bounds. Server-side observations (gate",
