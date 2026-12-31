@@ -122,21 +122,25 @@ function parseArgs(): RunOptions {
     process.exit(1);
   }
 
-  // --timeout N in seconds. Default is config-dependent: Config B's spec-generation
+  // --timeout N in seconds. ONE default for every config (internal-review
+  // catch: a config-dependent default silently gave file configs 300s while
+  // Config B got 1800s when configs ran in separate invocations — three
+  // Round 8 file runs were cut at the limit and the asymmetry was invisible
+  // in the write-up). Config B's spec-generation
   // round trip plus a real build needs much longer than the old lookup-only flow —
   // the paper's Config B used up to a 30-minute timeout per task. A live smoke test
   // of this harness (single task) hit the old flat 300s default mid-build and timed
   // out before finishing, confirming 300s is too short for "B". "A" and "B-lookup"
   // keep the shorter default since they don't do a Brief spec round trip first.
   const timeoutExplicit = getArgValue(args, "--timeout") !== undefined;
-  const defaultTimeoutSec = configs.includes("B") ? 1800 : 300;
+  const defaultTimeoutSec = 1800;
   const timeoutSec = parseInt(getArgValue(args, "--timeout") || String(defaultTimeoutSec), 10);
   if (isNaN(timeoutSec) || timeoutSec < 1) {
     console.error("--timeout must be a positive integer (seconds).");
     process.exit(1);
   }
-  if (configs.includes("B") && !timeoutExplicit) {
-    console.log(`(Config B defaults --timeout to ${defaultTimeoutSec}s — the real build step needs much more than the old 300s lookup-only default. Override with --timeout if needed.)`);
+  if (!timeoutExplicit) {
+    console.log(`(--timeout defaults to ${defaultTimeoutSec}s for EVERY config — identical budgets are a fairness requirement. Override with --timeout if needed.)`);
   }
 
   // --dry-run

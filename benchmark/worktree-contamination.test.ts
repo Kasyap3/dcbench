@@ -29,8 +29,10 @@ describe("agent checkout never contains the grader", () => {
     execSync(`git -C "${wt.path}" reset --hard ${wt.baseSha}`, { stdio: "pipe" });
     execSync(`git -C "${wt.path}" clean -fd`, { stdio: "pipe" });
 
-    // (1) Working tree: no benchmark/ after the reset.
-    expect(fs.existsSync(path.join(wt.path, "benchmark"))).toBe(false);
+    // (1) Working tree: no grader and no answer-key docs after the reset.
+    for (const leak of ["benchmark", "README.md", "CONTRIBUTING.md"]) {
+      expect(fs.existsSync(path.join(wt.path, leak))).toBe(false);
+    }
 
     // (2) History: `git show` from inside the agent folder must fail for the
     // grader across every commit the repo can reach.
@@ -38,13 +40,18 @@ describe("agent checkout never contains the grader", () => {
       .trim().split("\n").filter(Boolean);
     expect(commits.length).toBeGreaterThan(0);
     for (const sha of commits) {
-      expect(() =>
-        execSync(`git -C "${wt.path}" show ${sha}:benchmark/tasks.ts`, { stdio: "pipe" }),
-      ).toThrow();
-      expect(() =>
-        execSync(`git -C "${wt.path}" show ${sha}:benchmark/scorer.ts`, { stdio: "pipe" }),
-      ).toThrow();
+      for (const leaked of ["benchmark/tasks.ts", "benchmark/scorer.ts", "README.md", "CONTRIBUTING.md"]) {
+        expect(() =>
+          execSync(`git -C "${wt.path}" show ${sha}:${leaked}`, { stdio: "pipe" }),
+        ).toThrow();
+      }
     }
+
+    // (2b) node_modules must not be an escape hatch into a checkout that
+    // contains the grader (symlink-following agents).
+    const nm = path.join(wt.path, "node_modules");
+    const target = fs.realpathSync(nm);
+    expect(fs.existsSync(path.join(target, "..", "benchmark", "tasks.ts"))).toBe(false);
 
     // (3) The runtime guard agrees (it runs before every agent spawn).
     expect(() => assertUncontaminated(wt.path)).not.toThrow();

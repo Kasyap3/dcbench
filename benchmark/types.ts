@@ -129,6 +129,8 @@ export interface ConfigSummary {
   percentage: number;
   tasksRun: number;
   tasksPassed: number;
+  /** Runs cut at the time limit — their scores are lower bounds, surfaced in the summary table. */
+  timedOutCount?: number;
   avgDurationMs: number;
   briefCliUsageCount: number;
   gotchaPassRate: number;

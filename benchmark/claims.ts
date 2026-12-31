@@ -26,13 +26,31 @@ interface Run {
   pairedAB?: boolean | null;
   invalid: boolean | null; specFail: boolean | null; gateDecline: boolean | null;
   funcEarned?: number | null; funcMax?: number | null;
+  /** Agent cut at the time limit — score is a lower bound; cost excluded from means. */
+  timedOut?: boolean | null;
+  /** Session transcript showed answer-key reads (see contamination-manifest.json) — excluded from comparisons. */
+  contaminated?: boolean | null;
 }
 
 const data = JSON.parse(
   fs.readFileSync(path.resolve(__dirname, "reference-results", "raw-summary.json"), "utf-8"),
 ) as { runs: Run[] };
 
-const valid = data.runs.filter((r) => !r.invalid);
+const valid = data.runs.filter((r) => !r.invalid && !r.contaminated);
+
+// C0 — contamination audit policy (see reference-results/contamination-manifest.json)
+{
+  const tainted = data.runs.filter((r) => r.contaminated).length;
+  block("C0 · transcript-audit policy", [
+    "Every agent session transcript was audited for answer-key reads (benchmark/**, README.md,",
+    "CONTRIBUTING.md) — method: benchmark/audit-transcripts.ts; findings: reference-results/",
+    "contamination-manifest.json (39 of 172 sessions suspect, all pre-dating the Round 8 harness).",
+    `Rows flagged contaminated here and excluded from every section below: ${tainted}.`,
+    "POLICY: compliance comparisons are citable from Round 8 (clean-audited harness) onward.",
+    "Pre-Round-8 compliance cells are historical upper bounds. Server-side observations (gate",
+    "declines, search behavior) and costs of CLEAN runs are unaffected by checkout contents.",
+  ]);
+}
 const latest = (task: string, cfg: string, tier: string, n: number): Run[] =>
   valid
     .filter((r) => r.taskId === task && r.config === cfg && r.corpusTier === tier)
@@ -80,7 +98,7 @@ function block(title: string, lines: string[]): void {
 // mixing rounds silently changed this table (internal-review catch).
 const ROUND6 = (r: Run) => r.ts >= "2026-12-29T19:00" && r.ts < "2026-12-30T00:00";
 const ROUND7 = (r: Run) => r.ts >= "2026-12-30T12:00" && r.ts < "2026-12-30T18:00"; // PROVISIONAL (pre-contamination-fix)
-const ROUND8 = (r: Run) => r.ts >= "2026-12-30T18:00" && r.ts < "2026-12-31T00:00"; // clean harness
+const ROUND8 = (r: Run) => r.ts >= "2026-12-30T18:00"; // clean harness era (incl. the equal-timeout Round 9 file reruns)
 const latestIn = (task: string, cfg: string, tier: string, win: (r: Run) => boolean, n: number): Run[] =>
   valid
     .filter((r) => r.taskId === task && r.config === cfg && r.corpusTier === tier && win(r))
@@ -120,11 +138,13 @@ const latestIn = (task: string, cfg: string, tier: string, win: (r: Run) => bool
       const all = latestIn(t, cfg, "xxl", ROUND8, 99);
       if (!all.length) continue;
       const r = all[all.length - 1]; // latest for scores
-      // Cost: mean of the cell's recorded costs in-window (a relaunched run
-      // can lose its cost field; its sibling attempt still recorded one).
-      const costs = all.map((x) => x.costUsd).filter((c): c is number => c != null);
+      // Cost: mean of the cell's recorded costs in-window — from runs that
+      // FINISHED only (a timed-out run's cost understates the config's real
+      // spend; internal-review catch). A relaunched run can lose its cost
+      // field; its sibling attempt still recorded one.
+      const costs = all.filter((x) => !x.timedOut).map((x) => x.costUsd).filter((c): c is number => c != null);
       const cellCost = costs.length ? costs.reduce((a, b) => a + b, 0) / costs.length : null;
-      cells.push(`${t.slice(-3)}:${r.earned}/${r.max}${r.funcMax ? ` f${r.funcEarned}/${r.funcMax}` : ""}${cellCost != null ? ` $${cellCost.toFixed(2)}` : ""}`);
+      cells.push(`${t.slice(-3)}:${r.earned}/${r.max}${r.funcMax ? ` f${r.funcEarned}/${r.funcMax}` : ""}${r.timedOut ? " TIMED-OUT(lower bound)" : ""}${cellCost != null ? ` $${cellCost.toFixed(2)}` : ""}`);
       if (cellCost != null) { cost += cellCost; costN++; }
     }
     lines.push(`${cfg}: ${cells.join(" | ")} | mean cost $${costN ? (cost / costN).toFixed(2) : "—"}`);

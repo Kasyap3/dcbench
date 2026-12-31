@@ -83,6 +83,7 @@ function computeConfigSummary(
       percentage: 0,
       tasksRun: 0,
       tasksPassed: 0,
+      timedOutCount: 0,
       avgDurationMs: 0,
       briefCliUsageCount: 0,
       gotchaPassRate: 0,
@@ -92,6 +93,7 @@ function computeConfigSummary(
   const totalEarned = configResults.reduce((s, r) => s + r.earnedScore, 0);
   const totalMax = configResults.reduce((s, r) => s + r.maxScore, 0);
   const tasksPassed = configResults.filter((r) => r.percentage > 50).length;
+  const timedOutCount = configResults.filter((r) => r.agentTimedOut).length;
   const avgDurationMs =
     configResults.reduce((s, r) => s + r.durationMs, 0) / configResults.length;
   const allGotchas = configResults.flatMap((r) => r.gotchaResults);
@@ -118,6 +120,7 @@ function computeConfigSummary(
     percentage: totalMax > 0 ? (totalEarned / totalMax) * 100 : 0,
     tasksRun: configResults.length,
     tasksPassed,
+    timedOutCount,
     avgDurationMs,
     briefCliUsageCount: briefUsage,
     gotchaPassRate,
@@ -229,6 +232,7 @@ function buildMarkdown(report: BenchmarkReport): string {
     );
     lines.push(
       `| **Tasks Passed (>50%)** | ${present.map((s) => `${s.tasksPassed}/${s.tasksRun}`).join(" | ")} |`,
+      `| **Timed Out** | ${present.map((s) => (s.timedOutCount ? `**${s.timedOutCount}/${s.tasksRun} — scores are lower bounds**` : "0")).join(" | ")} |`,
     );
     lines.push(
       `| **Gotcha Pass Rate** | ${present.map((s) => `${s.gotchaPassRate.toFixed(1)}%`).join(" | ")} |`,

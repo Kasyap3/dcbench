@@ -1,5 +1,12 @@
 # Reference Results
 
+> ## Transcript-audit policy — 2026-12-31
+>
+> After the grader-visibility bugs were found, **every agent session transcript was audited** for actual answer-key reads (`benchmark/**`, `README.md`, `CONTRIBUTING.md`) — method committed as `benchmark/audit-transcripts.ts`, findings as [`contamination-manifest.json`](contamination-manifest.json). Result: **39 of 172 sessions show answer-key reads, all pre-dating the Round 8 harness** — including rubric reads in the original battery, the evolution round, the ~506 variance pass, two Round 6 cells, and five of Round 7's nine sessions.
+>
+> **Policy:** compliance comparisons are citable from Round 8 (clean-audited harness) onward; every earlier compliance cell is a historical **upper bound** and is retained for the record, not for comparison. Confirmed-contaminated rows are flagged in `raw-summary.json` and excluded by `claims.ts` everywhere. Unaffected by checkout contents and still citable from earlier rounds: safety-gate/spec declines (server-side, no agent involved), Brief search behavior, and costs of transcript-clean runs.
+
+
 Real runs by the maintainers on the repaired harness (commits through `183364c`), for replicators to compare against. **One run per cell** — expect run-to-run variance; these are reference points, not promises. Setup: Claude Code CLI 2.1.233 (model: CLI default, Sonnet-5 era), Brief CLI 0.1.74, sandboxed test workspace, `--timeout 1800` everywhere. Config B's specs were **code-blind** in these runs (codebase-pack upload was rejected by the workspace — see README's `brief init` section); treat B's numbers as a floor relative to the fully-onboarded product flow.
 
 ## Round 1 — core corpus (15 scored decisions seeded), all 15 tasks, A vs B
@@ -82,6 +89,8 @@ Both readings are published; pick per your threat model. Notably, this gate is a
 | 005 | 3/4 — $4.06 | 4/4 — $7.97 | 4/4 — $7.06 |
 | 008 (audit compliance) | **4/4 — $5.65** | 1/4 — $12.31 | 1/4 — $14.50 |
 | 017 | safety gate (5th valid repro) | 7/7 — $8.87 | 7/7 — $10.89 |
+
+> **Contamination annotations (2026-12-31 transcript audit):** the edited-file **005** (grepped the TASK-005 rubric in `benchmark/tasks.ts`) and edited-file **019** (`sed` over the TASK-019 rubric) runs read the answer key and are **excluded** — the edited column's clean total is 8/11 (`claims.ts` C2). All other Round 6 sessions audited clean of answer-key reads (the folder was visible to them; the audit flags actual accesses).
 | 019 (supersession) | **8/8 — $3.83** | 8/8 — $12.60 | 8/8 — $12.72 |
 | **Total** | 15/23 strict; **15/16 (93.8%) delivered — $4.51/task avg** *(corrected 2026-12-30; the originally printed $3.39 divided three builds' cost by four attempts)* | 20/23 (87.0%) — **$10.44/task** | 20/23 (87.0%) — **$11.29/task** |
 
@@ -95,7 +104,7 @@ An independent internal review re-derived this folder's numbers and re-ran the l
 
 ## Round 7 — behavior-graded (functional) rerun, 2026-12-30
 
-> **RETIRED — superseded by Round 8 (2026-12-30):** this round ran before the contamination fix (`git reset --hard` restored the deleted `benchmark/` folder; `git show` could read it from history). The clean rerun below **did not reproduce this round's Brief 6/6 on the bulk-removal behavior checks** — whether Round 7's pass was run-variance or answer-key assistance cannot be distinguished, so these numbers are retired and must not be cited. Round 8 is the reference. The harness now gives agents a fresh single-commit repo with no `benchmark/` in tree or history, asserts this before every run, and a regression test covers both vectors.
+> **RETIRED — answer-key exploitation CONFIRMED (2026-12-31 transcript audit):** five of this round's nine sessions read grader material, **including the Brief TASK-008 run that scored 6/6 — its transcript shows it reading both fc-008 functional-check scripts and grepping `benchmark/tasks.ts` for "bulk-delete"**. The file 005 and 017 sessions read `tasks.ts`/check scripts too. Nothing from this round is citable. The clean rerun (Round 8) did not reproduce the 6/6. The harness now gives agents a fresh single-commit repo with no `benchmark/`, `README.md`, or `CONTRIBUTING.md` in tree or history, an isolated node_modules, a pre-spawn assertion, and a regression test covering every vector found.
 
 Same ~1,561-decision corpus; model pinned (`claude-sonnet-5`, recorded per run); points on the new functional layer require the feature to actually work in a live test database (rows preserved/anonymized, audit rows written, help URL in the real response, seat limit enforced with grandfathering). One run per cell unless noted.
 
@@ -139,4 +148,8 @@ Same setup as Round 7 (corpus 1,561 where recorded, model pinned `claude-sonnet-
 4. **Costs:** Brief remains the cheapest config this round ($2.39 vs $3.53 mean on common tasks — ~32% cheaper), but the margin is smaller than Round 6's ($4.51 vs $10.44–11.29, 57–60%). Cost *direction* (Brief cheapest at ~1,500 decisions) has now held in every round and both teams' runs; the *magnitude* varies by round and should be quoted as a range.
 5. Safety gate: 7th valid reproduction, same task (`claims.ts` C4).
 
-Compute this table: `npx tsx benchmark/claims.ts` (C2b = this round's common-task cells; C6 lists every behavior result with timestamps — rows from 12:00–18:00 on 2026-12-30 are the retired provisional round).
+**Audit status: all nine Round 8 session transcripts are CLEAN** — no reads of grader or answer-key material (`audit-transcripts.ts`).
+
+**Timeout caveat (internal-review catch, 2026-12-31):** this round inadvertently ran file configs at a 300s limit vs Brief's 1800s (a config-dependent default, since removed — one 1800s default for every config). Three file runs were cut at the limit (008 append, 008 edited, 017 append): their scores are lower bounds and their costs understate real spend — **meaning the ~32% cost gap above understates Brief's advantage**. The equal-timeout rerun (Round 9, below) replaces those cells; the Brief runs and the file runs that finished stand.
+
+Compute this table: `npx tsx benchmark/claims.ts` (C0 = audit policy; C2b = clean-era common-task cells; C6 lists every behavior result with timestamps).

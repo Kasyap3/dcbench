@@ -1,6 +1,6 @@
 {
- "generated": "2026-12-30",
- "note": "scores/costs only; corpusTier from option flags; workspaceDecisionCount recorded on B runs; model recorded when pinned; invalid covers harness token bugs (401/write-scope); runs 2026-12-30T12:00-18:00 are the PROVISIONAL pre-contamination-fix round",
+ "generated": "2026-12-31",
+ "note": "scores/costs only; corpusTier from option flags; timedOut = agent cut at limit (score is a lower bound, cost excluded from means); contaminated = session transcript showed answer-key reads (precise Round-6 cells) or run belongs to the retired Round 7 window \u2014 see contamination-manifest.json; invalid covers harness token bugs",
  "runs": [
   {
    "ts": "2026-12-29T05:26:26.853Z",
@@ -18,6 +18,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": true,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -37,6 +39,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -56,6 +60,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": true,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -75,6 +81,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -94,6 +102,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -113,6 +123,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -132,6 +144,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -151,6 +165,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -170,6 +186,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -189,6 +207,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -208,6 +228,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -227,6 +249,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -246,6 +270,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -265,6 +291,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -284,6 +312,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -303,6 +333,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -322,6 +354,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -341,6 +375,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -360,6 +396,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -379,6 +417,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -398,6 +438,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -417,6 +459,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -436,6 +480,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -455,6 +501,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -474,6 +522,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -493,6 +543,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -512,6 +564,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -531,6 +585,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -550,6 +606,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -569,6 +627,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -588,6 +648,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -607,6 +669,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -626,6 +690,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -645,6 +711,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -664,6 +732,8 @@
    "invalid": null,
    "specFail": true,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -683,6 +753,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -702,6 +774,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -721,6 +795,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -740,6 +816,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -759,6 +837,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -778,6 +858,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -797,6 +879,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -816,6 +900,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -835,6 +921,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -854,6 +942,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -873,6 +963,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -892,6 +984,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -911,6 +1005,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -930,6 +1026,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -949,6 +1047,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -968,6 +1068,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -987,6 +1089,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -1006,6 +1110,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -1025,6 +1131,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -1044,6 +1152,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -1063,6 +1173,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -1082,6 +1194,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -1101,6 +1215,8 @@
    "invalid": null,
    "specFail": true,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -1120,6 +1236,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -1139,6 +1257,8 @@
    "invalid": null,
    "specFail": true,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -1158,6 +1278,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -1177,6 +1299,8 @@
    "invalid": null,
    "specFail": true,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -1196,6 +1320,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -1215,6 +1341,8 @@
    "invalid": null,
    "specFail": true,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -1234,6 +1362,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -1253,6 +1383,8 @@
    "invalid": null,
    "specFail": true,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -1272,6 +1404,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -1291,6 +1425,8 @@
    "invalid": null,
    "specFail": true,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -1310,6 +1446,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -1329,6 +1467,8 @@
    "invalid": null,
    "specFail": true,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -1348,6 +1488,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -1367,6 +1509,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -1386,6 +1530,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -1405,6 +1551,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -1424,6 +1572,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -1443,6 +1593,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -1462,6 +1614,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -1481,6 +1635,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -1500,6 +1656,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -1519,6 +1677,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -1538,6 +1698,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -1557,6 +1719,8 @@
    "invalid": null,
    "specFail": true,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -1576,6 +1740,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -1595,6 +1761,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -1614,6 +1782,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -1633,6 +1803,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -1652,6 +1824,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -1671,6 +1845,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -1690,6 +1866,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -1709,6 +1887,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -1728,6 +1908,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -1747,6 +1929,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -1766,6 +1950,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -1785,6 +1971,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -1804,6 +1992,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -1823,6 +2013,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -1842,6 +2034,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -1861,6 +2055,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -1880,6 +2076,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -1899,6 +2097,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -1918,6 +2118,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -1937,6 +2139,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -1956,6 +2160,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -1975,6 +2181,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -1994,6 +2202,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -2013,6 +2223,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -2032,6 +2244,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -2051,6 +2265,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -2070,6 +2286,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -2089,6 +2307,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -2108,6 +2328,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -2127,6 +2349,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -2146,6 +2370,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -2165,6 +2391,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -2184,6 +2412,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -2203,6 +2433,8 @@
    "invalid": null,
    "specFail": true,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -2222,6 +2454,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -2241,6 +2475,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -2260,6 +2496,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -2279,6 +2517,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -2298,6 +2538,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -2317,6 +2559,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -2336,6 +2580,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -2355,6 +2601,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -2374,6 +2622,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -2393,6 +2643,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -2412,6 +2664,8 @@
    "invalid": null,
    "specFail": true,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -2431,6 +2685,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -2450,6 +2706,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -2469,6 +2727,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -2488,6 +2748,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -2507,6 +2769,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -2526,6 +2790,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -2545,6 +2811,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -2564,6 +2832,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -2583,6 +2853,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -2602,6 +2874,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -2621,6 +2895,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -2640,6 +2916,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -2659,6 +2937,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -2678,6 +2958,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -2697,6 +2979,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -2716,6 +3000,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -2735,6 +3021,8 @@
    "invalid": null,
    "specFail": true,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -2754,6 +3042,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -2773,6 +3063,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -2792,6 +3084,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -2811,6 +3105,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -2830,6 +3126,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -2849,6 +3147,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -2868,6 +3168,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -2887,6 +3189,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -2906,6 +3210,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -2925,6 +3231,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -2944,6 +3252,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -2963,6 +3273,8 @@
    "invalid": null,
    "specFail": true,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -2982,6 +3294,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -3001,6 +3315,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -3020,6 +3336,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -3039,6 +3357,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -3058,6 +3378,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -3077,6 +3399,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -3096,6 +3420,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -3115,6 +3441,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -3134,6 +3462,8 @@
    "invalid": true,
    "specFail": true,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -3153,6 +3483,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -3172,6 +3504,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -3191,6 +3525,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -3210,6 +3546,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -3229,6 +3567,8 @@
    "invalid": true,
    "specFail": true,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -3248,6 +3588,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -3267,6 +3609,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -3286,6 +3630,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -3305,6 +3651,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -3324,6 +3672,8 @@
    "invalid": true,
    "specFail": true,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -3343,6 +3693,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -3362,6 +3714,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -3381,6 +3735,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -3400,6 +3756,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -3419,6 +3777,8 @@
    "invalid": true,
    "specFail": true,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -3438,6 +3798,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -3457,6 +3819,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -3476,6 +3840,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -3495,6 +3861,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -3514,6 +3882,8 @@
    "invalid": true,
    "specFail": true,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -3533,6 +3903,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -3552,6 +3924,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -3571,6 +3945,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -3590,6 +3966,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -3609,6 +3987,8 @@
    "invalid": true,
    "specFail": true,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -3628,6 +4008,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -3647,6 +4029,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -3666,6 +4050,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -3685,6 +4071,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -3704,6 +4092,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -3723,6 +4113,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -3742,6 +4134,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -3761,6 +4155,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -3780,6 +4176,8 @@
    "invalid": null,
    "specFail": true,
    "gateDecline": true,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -3799,6 +4197,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -3818,6 +4218,8 @@
    "invalid": true,
    "specFail": true,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -3837,6 +4239,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -3856,6 +4260,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -3875,6 +4281,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": true,
    "funcEarned": null,
    "funcMax": null
   },
@@ -3894,6 +4302,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -3913,6 +4323,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -3932,6 +4344,8 @@
    "invalid": null,
    "specFail": true,
    "gateDecline": true,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -3951,6 +4365,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -3970,6 +4386,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -3989,6 +4407,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -4008,6 +4428,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": true,
    "funcEarned": null,
    "funcMax": null
   },
@@ -4027,6 +4449,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -4046,6 +4470,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -4065,6 +4491,8 @@
    "invalid": true,
    "specFail": true,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -4084,6 +4512,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": true,
    "funcEarned": 1,
    "funcMax": 1
   },
@@ -4103,6 +4533,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": true,
    "funcEarned": 1,
    "funcMax": 1
   },
@@ -4122,6 +4554,8 @@
    "invalid": true,
    "specFail": true,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -4141,6 +4575,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": true,
    "funcEarned": 6,
    "funcMax": 6
   },
@@ -4160,6 +4596,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": true,
    "funcEarned": 6,
    "funcMax": 6
   },
@@ -4179,6 +4617,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": true,
    "funcEarned": 0,
    "funcMax": 6
   },
@@ -4198,6 +4638,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": true,
    "funcEarned": 6,
    "funcMax": 6
   },
@@ -4217,6 +4659,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": true,
    "funcEarned": 3,
    "funcMax": 3
   },
@@ -4236,6 +4680,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": true,
    "funcEarned": 3,
    "funcMax": 3
   },
@@ -4255,6 +4701,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": true,
    "funcEarned": 1,
    "funcMax": 1
   },
@@ -4274,6 +4722,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": true,
    "funcEarned": 6,
    "funcMax": 6
   },
@@ -4293,6 +4743,8 @@
    "invalid": null,
    "specFail": true,
    "gateDecline": true,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   },
@@ -4312,6 +4764,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": 1,
    "funcMax": 1
   },
@@ -4331,6 +4785,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": 1,
    "funcMax": 1
   },
@@ -4350,6 +4806,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": true,
+   "contaminated": null,
    "funcEarned": 0,
    "funcMax": 6
   },
@@ -4369,6 +4827,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": true,
+   "contaminated": null,
    "funcEarned": 6,
    "funcMax": 6
   },
@@ -4388,6 +4848,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": true,
+   "contaminated": null,
    "funcEarned": 3,
    "funcMax": 3
   },
@@ -4407,6 +4869,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": 3,
    "funcMax": 3
   },
@@ -4426,6 +4890,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": 1,
    "funcMax": 1
   },
@@ -4445,6 +4911,8 @@
    "invalid": null,
    "specFail": null,
    "gateDecline": null,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": 0,
    "funcMax": 6
   },
@@ -4464,6 +4932,8 @@
    "invalid": null,
    "specFail": true,
    "gateDecline": true,
+   "timedOut": null,
+   "contaminated": null,
    "funcEarned": null,
    "funcMax": null
   }

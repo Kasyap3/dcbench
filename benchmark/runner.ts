@@ -136,7 +136,13 @@ export function createWorktree(repoPath: string): Worktree {
     `git -C "${repoPath}" archive ${srcSha} | tar -x -C "${worktreePath}"`,
     { encoding: "utf-8", stdio: "pipe" },
   );
-  fs.rmSync(path.join(worktreePath, "benchmark"), { recursive: true, force: true });
+  // benchmark/ is the grader itself; README.md names the scored decisions per
+  // task (and the withAuditLog hint the TASK-008 regex looks for), and
+  // CONTRIBUTING.md documents the rubric format — all answer-key material
+  // (second internal-review catch). None are needed to build the app.
+  for (const leak of ["benchmark", "README.md", "CONTRIBUTING.md"]) {
+    fs.rmSync(path.join(worktreePath, leak), { recursive: true, force: true });
+  }
 
   const g = (cmd: string) =>
     execSync(`git -C "${worktreePath}" ${cmd}`, { encoding: "utf-8", stdio: "pipe" });
@@ -147,11 +153,20 @@ export function createWorktree(repoPath: string): Worktree {
   g(`commit -q -m "base snapshot (${srcSha.slice(0, 10)}, grader excluded)"`);
   const baseSha = g("rev-parse HEAD").trim();
 
-  // Share the main checkout's node_modules: agents were wasting turns on
-  // npm install, and functional checks need a runnable app.
+  // Share node_modules WITHOUT linking into the main checkout (an agent
+  // following a symlink into the repo could read benchmark/ — review catch):
+  // maintain a standalone hardlink copy next to the agent repos and link to
+  // that. Hardlinks make the one-time copy fast and near-free on disk.
+  const sharedNm = path.resolve(repoPath, "..", "dcbench-shared-node_modules");
+  if (!fs.existsSync(sharedNm)) {
+    execSync(`cp -al "${path.join(repoPath, "node_modules")}" "${sharedNm}"`, {
+      encoding: "utf-8",
+      stdio: "pipe",
+    });
+  }
   const nm = path.join(worktreePath, "node_modules");
   if (!fs.existsSync(nm)) {
-    fs.symlinkSync(path.join(repoPath, "node_modules"), nm, "dir");
+    fs.symlinkSync(sharedNm, nm, "dir");
   }
 
   assertUncontaminated(worktreePath);
@@ -165,8 +180,11 @@ export function createWorktree(repoPath: string): Worktree {
  * of the repo's entire history. Throws — a contaminated run must not start.
  */
 export function assertUncontaminated(worktreePath: string): void {
-  if (fs.existsSync(path.join(worktreePath, "benchmark"))) {
-    throw new Error(`Contamination: benchmark/ present in agent working tree at ${worktreePath}`);
+  const LEAKS = ["benchmark", "README.md", "CONTRIBUTING.md"];
+  for (const leak of LEAKS) {
+    if (fs.existsSync(path.join(worktreePath, leak))) {
+      throw new Error(`Contamination: ${leak} present in agent working tree at ${worktreePath}`);
+    }
   }
   const trees = execSync(
     `git -C "${worktreePath}" rev-list --all`,
@@ -176,9 +194,21 @@ export function assertUncontaminated(worktreePath: string): void {
     const names = execSync(
       `git -C "${worktreePath}" ls-tree --name-only ${sha}`,
       { encoding: "utf-8", stdio: "pipe" },
-    );
-    if (names.split("\n").includes("benchmark")) {
-      throw new Error(`Contamination: benchmark/ reachable via git history (commit ${sha}) in ${worktreePath}`);
+    ).split("\n");
+    for (const leak of LEAKS) {
+      if (names.includes(leak)) {
+        throw new Error(`Contamination: ${leak} reachable via git history (commit ${sha}) in ${worktreePath}`);
+      }
+    }
+  }
+  // The node_modules symlink must not point inside another git checkout —
+  // an agent following the link could reach the main repo's benchmark/
+  // (review catch). It points to a standalone shared copy instead.
+  const nm = path.join(worktreePath, "node_modules");
+  if (fs.existsSync(nm) && fs.lstatSync(nm).isSymbolicLink()) {
+    const target = fs.realpathSync(nm);
+    if (fs.existsSync(path.join(target, "..", "benchmark", "tasks.ts"))) {
+      throw new Error(`Contamination: node_modules symlink escapes into a checkout containing the grader (${target})`);
     }
   }
 }

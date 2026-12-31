@@ -29,7 +29,7 @@ This document extrapolates from the measured rounds in this folder. **Measured n
 
 Three measured trends:
 - **Brief's accuracy is flat-to-rising with corpus size** (retrieval doesn't care how big the haystack is). Its cost *fell* as the corpus grew.
-- ~~The file's accuracy degrades with corpus size on compliance-critical rules~~ **Corrected 2026-12-30:** the "reliably lost at ~1,561" claim came from the regex grading layer (1/4 for both file styles vs Brief's 4/4). Under behavior-level grading of the same round, **both file implementations passed all six bulk-removal behavior checks** — the regex layer under-scored working code. No measured accuracy decline for files survives behavior grading; what remains measured is run-to-run noise on this task at every size.
+- ~~The file's accuracy degrades with corpus size on compliance-critical rules~~ **Corrected 2026-12-30:** the "reliably lost at ~1,561" claim came from the regex grading layer (1/4 for both file styles vs Brief's 4/4). Under behavior-level grading (Round 7 for the file patches — later retired for answer-key exploitation — and the internal review's independent staging replay), **the file implementations passed the bulk-removal behavior checks while the regex layer scored them 1/4** — the regex layer under-scores working code. In the clean Round 8, Brief's patch failed the same behavior checks (hard-delete) and the append-file's crashed on realistic data; only the curated file passed. No measured accuracy decline for files survives behavior grading; what remains measured is run-to-run noise on this task at every size tested.
 - **The file's cost grows linearly with corpus size, paid on every agent call**: $3.7 → $11+ per task from 139 → 1,561 decisions.
 
 ## 2. The cost model (arithmetic, not opinion)
@@ -55,7 +55,7 @@ One measured certainty falls out: past a few hundred decisions the file is the m
 
 | Decisions | File (projected compliance on buried critical rules) | Brief (projected) |
 |---|---|---|
-| 1,500 | regex layer 25% / **behavior checks passed** (see correction) | 94% delivered (regex) / behavior checks passed |
+| 1,500 | regex layer 25% / behavior: curated file passed, append file crashed (clean round) | 94% delivered (regex) / **behavior: FAILED D-016 in the clean round** (hard-delete; see Round 8) |
 | 3,000 | worse than 25%, plus truncation losses begin | ~flat |
 | 5,000+ | dominated by truncation: unretained rules = 0% by construction | ~flat |
 
@@ -93,6 +93,6 @@ A reader should therefore treat these results as a **floor** on the product's va
 
 ## 5b. The one-paragraph conclusion
 
-At small scale, a maintained text file is a fine and cheaper way to make a coding agent decision-compliant — this benchmark shows that too, and says so. What is **measured** at ~1,500 decisions: the file's cost grows with the corpus on every call while Brief's stays flat ($4.51 vs $10.44–11.29 per task here; the independent rerun agrees on direction), Brief's safety gate converts risky-work misses into human-review requests, and supersession works without manual file maintenance. What is **not** measured (corrected 2026-12-30): an accuracy crossover — under behavior grading both approaches' implementations worked at every size we tested, and compliance differences at n=1 are noise. **The measured crossover is cost, not accuracy** — it sits in year 1–3 of a real engineering organization's decision accumulation, and the maintenance and lifecycle arguments compound on top of it.
+At small scale, a maintained text file is a fine and cheaper way to make a coding agent decision-compliant — this benchmark shows that too, and says so. What is **measured** at ~1,500 decisions: the file's cost grows with the corpus on every call while Brief's stays flat ($4.51 vs $10.44–11.29 per task here; the independent rerun agrees on direction), Brief's safety gate converts risky-work misses into human-review requests, and supersession works without manual file maintenance. What is **not** measured (corrected 2026-12-31): an accuracy crossover in either direction — behavior grading has only run at ~1,500 decisions, and in the clean round it caught Brief's patch violating the anonymization rule (and the append-file's crashing) while the curated file complied; compliance differences at n=1 are noise. **The measured crossover is cost, not accuracy** — it sits in year 1–3 of a real engineering organization's decision accumulation, and the maintenance and lifecycle arguments compound on top of it.
 
 *Caveats carried from the reference results: cells are n=1–3; the safety-gated task is published under both scorings; harness sharp edges we hit (and fixed) are documented for replicators. Projections are labeled. Substitute your own decision-rate assumptions in §4 — the conclusion is insensitive to anything in the stated ranges.*
