@@ -102,5 +102,5 @@ console.log(JSON.stringify({ result: planning ? 'PLAN_MARKER' : 'done', total_co
       delete process.env.PLAN_MUTATE;
       fs.rmSync(bin, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 });
