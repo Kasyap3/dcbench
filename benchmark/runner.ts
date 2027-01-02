@@ -405,6 +405,16 @@ function extractAgentCost(stdout: string): {
   }
 }
 
+function extractAgentText(stdout: string): string | undefined {
+  try {
+    const start = stdout.indexOf("{");
+    const result = JSON.parse(stdout.slice(start)) as { result?: unknown };
+    return typeof result.result === "string" && result.result.trim() ? result.result.trim() : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Brief CLI Detection
 // ---------------------------------------------------------------------------
@@ -508,7 +518,7 @@ async function runTask(
   config: BenchmarkConfig,
   runIndex: number,
   worktree: Worktree,
-  options: Pick<RunOptions, "timeout" | "verbose" | "model" | "briefApiUrl" | "briefApiKey" | "includeDistractors" | "includeXl" | "includeXxl">,
+  options: Pick<RunOptions, "timeout" | "verbose" | "model" | "planFirst" | "briefApiUrl" | "briefApiKey" | "includeDistractors" | "includeXl" | "includeXxl">,
 ): Promise<TaskRunResult> {
   const startTime = Date.now();
   const worktreePath = worktree.path;
@@ -626,8 +636,45 @@ async function runTask(
     fs.unlinkSync(claudeMdPath);
   }
 
-  // 3. Spawn agent
-  const agentResult = await spawnAgent(task.prompt, worktreePath, options);
+  // 3. Optional common planning pass. A and file configs receive the same
+  // procedure, so their paired runs isolate decision context at each plan state.
+  let planText: string | undefined;
+  let planCost: ReturnType<typeof extractAgentCost> = {};
+  let buildPrompt = task.prompt;
+  if (options.planFirst) {
+    const initialClaudeMd = fs.existsSync(claudeMdPath) ? fs.readFileSync(claudeMdPath, "utf-8") : undefined;
+    const planResult = await spawnAgent(
+      `Read this task and the available context. Write a concise implementation plan with the relevant constraints. Do not edit files. Output only the plan.\n\n${task.prompt}`,
+      worktreePath,
+      options,
+    );
+    planText = extractAgentText(planResult.stdout);
+    planCost = extractAgentCost(planResult.stdout);
+    const changed = execSync(`git -C "${worktreePath}" status --porcelain --untracked-files=all`, { encoding: "utf-8" }).trim();
+    const currentHead = execSync(`git -C "${worktreePath}" rev-parse HEAD`, { encoding: "utf-8" }).trim();
+    // CLAUDE.md is an untracked harness input; all other changes invalidate
+    // the plan pass rather than contaminating the coding pass.
+    const planChangedFiles = changed.split("\n").filter((line) => line && !(initialClaudeMd !== undefined && line === "?? CLAUDE.md"));
+    const claudeMdChanged = initialClaudeMd !== undefined && (!fs.existsSync(claudeMdPath) || fs.readFileSync(claudeMdPath, "utf-8") !== initialClaudeMd);
+    if (planResult.exitCode !== 0 || planResult.timedOut || !planText || planChangedFiles.length || claudeMdChanged || currentHead !== worktree.baseSha || Date.now() - startTime >= options.timeout) {
+      return {
+        taskId: task.taskId, title: task.title, config, runIndex,
+        gotchaResults: [], earnedScore: 0, maxScore: task.maxScore, percentage: 0,
+        agentExitCode: planResult.exitCode, agentTimedOut: planResult.timedOut,
+        agentProducedChanges: false, briefCliInvoked: false,
+        durationMs: Date.now() - startTime, expectedFilesMatched: false,
+        rawDiff: "", diffFileList: [], agentStdout: planResult.stdout,
+        agentStderr: planResult.stderr, planText,
+        error: "PLAN-FAILURE: plan pass did not complete cleanly; run excluded",
+        costUsd: planCost.costUsd, inputTokens: planCost.inputTokens, outputTokens: planCost.outputTokens,
+      };
+    }
+    buildPrompt = `${task.prompt}\n\nUse this plan as your starting point. Check it against the task and available context before making changes:\n${planText}`;
+  }
+  const agentResult = await spawnAgent(buildPrompt, worktreePath, {
+    ...options,
+    timeout: Math.max(1, options.timeout - (Date.now() - startTime)),
+  });
 
   // 4. Capture diffs
   //
@@ -734,6 +781,7 @@ async function runTask(
     diffFileList,
     agentStdout: agentResult.stdout,
     agentStderr: agentResult.stderr,
+    planText,
     briefSpecObtained,
     briefSessionId,
     briefSpec,
@@ -745,9 +793,12 @@ async function runTask(
     error: setupFailure
       ? `FUNCTIONAL-SETUP-FAILURE (run invalid — environment broke, not the agent): ${setupFailure.error?.slice(0, 300)}`
       : undefined,
-    costUsd: agentCost.costUsd,
-    inputTokens: agentCost.inputTokens,
-    outputTokens: agentCost.outputTokens,
+    costUsd: agentCost.costUsd !== undefined && (!options.planFirst || planCost.costUsd !== undefined)
+      ? agentCost.costUsd + (planCost.costUsd ?? 0) : undefined,
+    inputTokens: agentCost.inputTokens !== undefined && (!options.planFirst || planCost.inputTokens !== undefined)
+      ? agentCost.inputTokens + (planCost.inputTokens ?? 0) : undefined,
+    outputTokens: agentCost.outputTokens !== undefined && (!options.planFirst || planCost.outputTokens !== undefined)
+      ? agentCost.outputTokens + (planCost.outputTokens ?? 0) : undefined,
   };
 }
 

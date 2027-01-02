@@ -9,8 +9,8 @@
 // ---------------------------------------------------------------------------
 
 /**
- * "B"        — full build flow: Brief generates + confirms a spec (the paper's
- *              Config B), the agent builds against that spec and may still
+ * "B"        — HTTP spec flow (the paper's Config C pathway): Brief generates
+ *              + confirms a spec, the agent builds against it and may still
  *              consult `brief ask` / `brief decisions search` mid-build.
  * "B-lookup" — retrieval only: the agent is just told it *may* call
  *              `brief decisions search` / `brief ask`. This is NOT the paper's
@@ -52,6 +52,8 @@ export interface RunOptions {
   verbose: boolean;
   /** claude CLI model override, e.g. "claude-sonnet-4-5-20250929". Empty = CLI default. */
   model: string;
+  /** Separate agent-authored planning pass before coding (A, B-lookup, and file configs). */
+  planFirst: boolean;
   /** Include the synthetic distractor corpus (seed-data-distractors.ts) in textfile mode's dump. */
   includeDistractors: boolean;
   /** Additionally include the 360-decision XL corpus (corpus-scale sweeps). */
@@ -97,6 +99,8 @@ export interface TaskRunResult {
   diffFileList: string[];
   agentStdout: string;
   agentStderr: string;
+  /** Agent-authored plan, when planFirst is enabled. */
+  planText?: string;
   error?: string;
   /** Config "B" only: did Brief's spec-generation step succeed before the agent ran? */
   briefSpecObtained?: boolean;

@@ -93,8 +93,8 @@ function computeConfigSummary(
   // Invalid runs (environment broke — FUNCTIONAL-SETUP-FAILURE) are excluded
   // from every aggregate: a harness failure must not read as an agent score
   // (review catch). They are counted separately below.
-  const invalidCount = configResults.filter((r) => r.error?.includes("FUNCTIONAL-SETUP-FAILURE")).length;
-  configResults = configResults.filter((r) => !r.error?.includes("FUNCTIONAL-SETUP-FAILURE"));
+  const invalidCount = configResults.filter((r) => /FUNCTIONAL-SETUP-FAILURE|PLAN-FAILURE/.test(r.error ?? "")).length;
+  configResults = configResults.filter((r) => !/FUNCTIONAL-SETUP-FAILURE|PLAN-FAILURE/.test(r.error ?? ""));
   if (configResults.length === 0) {
     return {
       config,
@@ -227,6 +227,8 @@ function buildMarkdown(report: BenchmarkReport): string {
   lines.push(`- **Configs**: ${options.configs.join(", ")}`);
   lines.push(`- **Tasks**: ${options.taskIds.length} tasks, ${options.runs} run(s) each`);
   lines.push(`- **Timeout**: ${options.timeout / 1000}s per task`);
+  lines.push(`- **Model**: ${options.model || "CLI default (not pinned)"}`);
+  lines.push(`- **Agent-authored plan before coding**: ${options.planFirst ? "yes" : "no (Config B requests a Brief spec)"}`);
   lines.push("");
 
   // Summary table — one column per config that actually ran (1 to 3).
@@ -254,7 +256,7 @@ function buildMarkdown(report: BenchmarkReport): string {
     lines.push(
       `| **Tasks Passed (>50%)** | ${present.map((s) => `${s.tasksPassed}/${s.tasksRun}`).join(" | ")} |`,
       `| **Timed Out** | ${present.map((s) => (s.timedOutCount ? `**${s.timedOutCount}/${s.tasksRun} — scores are lower bounds**` : "0")).join(" | ")} |`,
-      `| **Invalid (env failure, excluded)** | ${present.map((s) => (s.invalidCount ? `**${s.invalidCount}**` : "0")).join(" | ")} |`,
+      `| **Invalid (plan or environment failure, excluded)** | ${present.map((s) => (s.invalidCount ? `**${s.invalidCount}**` : "0")).join(" | ")} |`,
     );
     lines.push(
       `| **Gotcha Pass Rate** | ${present.map((s) => `${s.gotchaPassRate.toFixed(1)}%`).join(" | ")} |`,

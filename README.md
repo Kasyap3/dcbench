@@ -25,6 +25,8 @@ The original paper reported **95% decision compliance** with Brief versus **46%*
 
 **What you cannot reproduce from this repo as shipped:** "Tasks at 100%", "Blocking Violations", "Merge-Ready", and "Cost per Merge-Ready Task" are paper-only figures. The harness records run cost, but it does not reproduce the paper's merge-readiness or blocking-violation measures (see [Scoring](#scoring)). Treat the table as a historical paper result, not something `run.ts` will output.
 
+For the follow-up tests of decision context, planning, and corpus size, see [Follow-up experiments](benchmark/EXPERIMENTS.md). They are separate from the paper's result.
+
 ## What This Benchmark Measures
 
 **Decision compliance**: the rate at which an AI coding agent follows established product, design, and engineering decisions.
@@ -122,11 +124,11 @@ claude -p <prompt> --output-format json --dangerously-skip-permissions
 ```
 - Full codebase access, **no product context**
 
-### Config B: Claude Code + Brief (the paper's result)
+### Config B: Claude Code + Brief (HTTP spec workflow)
 ```bash
 npx tsx benchmark/run.ts --config B
 ```
-This is the full flow the paper measures, and it's more than one shell command:
+This tests a Brief-generated spec followed by a build. It uses the paper's Config C HTTP pathway; the paper's Config B used a daemon, as noted above.
 
 1. The harness asks Brief for an approved build spec first — the same `/api/v1/agent/submit` → `/api/v1/agent/confirm-spec` flow that `brief build --confirm <prompt>` drives (Brief generates and confirms the spec; it does not execute the code change itself — that's the external build step, same as `brief-hq/test-dark-factory`'s role as an external orchestrator).
 2. The harness hands that approved spec (intent, acceptance criteria, scope, constraints) to `claude -p` as its build brief.
@@ -268,11 +270,10 @@ Each task runs 3 times per configuration by default (`--runs 3`) to account for 
 ## Limitations
 
 - Decisions designed to create measurable gap; real-world distributions may differ
-- 8 tasks (41 points), 1 repository, 1 model family (Claude) — the paper's reported set; see [Benchmark Tasks](#benchmark-tasks) for the extended 18-task set shipped alongside it
+- 8 tasks (41 points), 1 repository, 1 model family (Claude) — the paper's reported set; see [Benchmark Tasks](#benchmark-tasks) for the extended 21-task set shipped alongside it
 - Results tied to Brief's architecture
-- **Retrieval has known limitations, carried over from the paper, not hidden**: `brief decisions search` needs close-to-exact wording to reliably surface the right decision, and decisions only reach the agent if it proactively searches or asks — nothing in Brief today guarantees a relevant decision reaches the agent's context. Config B-lookup exists specifically to let you probe this limitation in isolation.
+- **Retrieval was a limitation in the original paper and the December 2026 reruns.** Paraphrased searches missed rules, and lookup-only agents depended on asking. BRI-11784 improved search and BRI-11799 changed spec selection to use task-relevant decisions. This historical dataset does not measure those fixes end to end or guarantee that every relevant rule reaches an agent. Config B-lookup probes retrieval separately from the spec flow.
 - This repo's harness only implements the automated-regex scoring method — see [Scoring](#scoring)
-- Config B's live build flow (see [Configurations](#configurations)) has not yet had an end-to-end smoke test against a real workspace as of this PR
 
 This is a **proof-of-concept benchmark**, not a definitive field result.
 

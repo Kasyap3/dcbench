@@ -13,6 +13,7 @@
  *   npx tsx benchmark/run.ts --dry-run                 # Print plan without executing
  *   npx tsx benchmark/run.ts --runs 1 --timeout 600    # Override runs / timeout (seconds)
  *   npx tsx benchmark/run.ts --model claude-sonnet-4-5-20250929  # Pin a model (default: CLI's own default)
+ *   npx tsx benchmark/run.ts --config A,textfile --plan-first    # Same planning pass for both contexts
  *   npx tsx benchmark/run.ts --verbose                 # Show agent stdout in real-time
  *
  * Config B (full build) needs BRIEF_API_URL / BRIEF_API_KEY (or --brief-api-url /
@@ -62,7 +63,7 @@ function parseArgs(): RunOptions {
   // --config A|B|B-lookup|textfile|textfile-append|textfile-edited|both,
   // or a comma-separated list (e.g. --config A,B,textfile-append,textfile-edited
   // for the evolution round in one invocation).
-  // Default: both — meaning A + B, the paper's comparison.
+  // Default: both — A + B on the paper's task set, with B's HTTP spec pathway.
   const VALID_CONFIGS: readonly BenchmarkConfig[] = [
     "A",
     "B",
@@ -152,6 +153,11 @@ function parseArgs(): RunOptions {
   // --model (default: whatever the installed `claude` CLI resolves — NOT pinned
   // unless you pass this. Pin it for any result you intend to compare run-to-run.)
   const model = getArgValue(args, "--model") || "";
+  const planFirst = args.includes("--plan-first");
+  if (planFirst && configs.includes("B")) {
+    console.error("--plan-first cannot be combined with Config B, which already gets a Brief-generated spec. Run B separately.");
+    process.exit(1);
+  }
 
   // --distractors: textfile mode includes the synthetic distractor corpus.
   // Keep in lockstep with what you seeded (seed.ts --distractors) or the
@@ -178,6 +184,7 @@ function parseArgs(): RunOptions {
     timeout: timeoutSec * 1000,
     verbose,
     model,
+    planFirst,
     includeDistractors,
     includeXl,
     includeXxl,
@@ -232,6 +239,7 @@ async function main() {
   console.log(`Runs:     ${options.runs} per task per config`);
   console.log(`Timeout:  ${options.timeout / 1000}s`);
   console.log(`Model:    ${options.model || "(claude CLI default — not pinned)"}`);
+  console.log(`Planning: ${options.planFirst ? "separate agent plan before coding" : "none (Config B still gets its Brief spec)"}`);
   console.log(`Dry run:  ${options.dryRun}`);
   console.log(`Verbose:  ${options.verbose}`);
   console.log("");
@@ -274,6 +282,9 @@ async function main() {
           if (config === "B") {
             console.log("  Brief:   requests an approved spec from Brief, then builds against it");
             console.log("           (requires BRIEF_API_URL/BRIEF_API_KEY — not just the CLI)");
+          }
+          if (options.planFirst) {
+            console.log("  Plan:    agent writes a plan before coding; same time budget and model");
           }
           if (config === "B-lookup") {
             console.log("  Brief:   CLAUDE.md nudge only — retrieval, NOT the paper's result");
