@@ -180,10 +180,10 @@ const latestIn = (task: string, cfg: string, tier: string, win: (r: Run) => bool
   block("C3 · ~506 variance pass (n≤3 per cell)", lines);
 }
 
-// C4 — safety gate reproductions (all tiers)
+// C4 — historical TASK-017 false-positive declines (all tiers; fixed by BRI-11804)
 {
   const gates = valid.filter((r) => r.config === "B" && (r.gateDecline || (r.specFail && r.taskId === "TASK-017")));
-  block("C4 · safety-gate / spec-decline events on Config B", [
+  block("C4 · historical TASK-017 false-positive declines on Config B", [
     `count: ${gates.length}`,
     ...gates.map((r) => `${r.ts} ${r.taskId} tier=${r.corpusTier}`),
   ]);

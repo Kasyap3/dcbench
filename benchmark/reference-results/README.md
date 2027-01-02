@@ -66,17 +66,17 @@ The clean decisions.md every earlier file config used is itself a product of cur
 | **Score** | 16/16 delivered (100%) | 20/23 (87.0%) | 20/23 (87.0%) |
 | **Avg cost/task** | **$4.41** | $5.57 | **$7.85** |
 
-Findings: (1) the realistic DIY dump costs **~1.8× Brief per task** (and grows with every new meeting/thread, by construction — it hauls the whole archive on every agent turn); (2) it **dropped the same compliance rule** the curated file dropped (audit-log, 1/4) where Brief scored 4/4; (3) it did resolve the supersession and the sales commitment at this scale — context-stuffing still works on substance at ~95K tokens, it just costs double and already leaks compliance rules; (4) Brief's sole miss remains the deterministic spec-parking bug (fourth reproduction, same task class). As everywhere in these reference results: one run per cell; the pattern, not single-point gaps, is the finding.
+Findings: (1) the realistic DIY dump costs **~1.8× Brief per task** (and grows with every new meeting/thread, by construction — it hauls the whole archive on every agent turn); (2) the regex scorer gave it 1/4 on the audit-log task, a result later contradicted by behavior grading; (3) it did resolve the supersession and the sales commitment at this scale; (4) Brief's TASK-017 decline was a false positive, later fixed in BRI-11804. As everywhere in these reference results: one run per cell; single-point gaps do not establish a winner.
 
-## Resolution of the "deterministic spec-parking bug" — it's a safety gate
+## Resolution of the TASK-017 declines — a safety-gate false positive
 
-Interrogating the parked sessions' phase logs resolved the 5-times-reproduced TASK-017 Config B failure: Brief's complexity evaluator **declines** the task — "Hard stop: touches migrations — requires human review" — i.e. a deliberate guardrail refusing unattended execution of migration-touching work, not a pipeline crash. (The harness now auto-answers genuine planning questions per Brief's reference-orchestrator pattern, and surfaces decline reasons in its error output; the remaining product ticket is that the API only said "parked" — the reason was buried in phase metadata.)
+Interrogating the parked sessions' phase logs showed that Brief's complexity evaluator **declined** TASK-017 because its epic name contained "Migration," although the task did not change a migration. BRI-11804 fixed this false positive. These historical declines show a task was stopped, not that the gate recognized risky work. The harness now surfaces the decline reason instead of only reporting "parked."
 
 Scoring treatment, both ways:
 - **Strict-unattended scoring** (as printed in all tables above): the decline counts 0 — an unattended pipeline genuinely cannot complete the task.
-- **Gated-task treatment** (product-faithful: a human reviews and approves in real use): TASK-017-B is out of unattended scope. On that basis Brief's scale-sweep line is 16/16 (100%) across every task it was permitted to attempt, at the lowest cost per task of any config.
+- **Excluded-task treatment** (historical comparison only): remove TASK-017-B from the denominator. This yields 16/16 for the other completed tasks; it does not establish that the TASK-017 refusal was warranted.
 
-Both readings are published; pick per your threat model. Notably, this gate is a direct answer to "how do you make sure a blocking rule is never missed": for work Brief deems risky, it refuses to proceed without a human — the failure mode becomes "asks permission," not "ships a violation."
+Both readings are published so the historical scores can be reconstructed. Neither demonstrates that blocking rules cannot be missed.
 
 ## Round 6 — variance pass (n=3) and the ~1,500-decision rung
 
@@ -88,13 +88,13 @@ Both readings are published; pick per your threat model. Notably, this gate is a
 |---|---|---|---|
 | 005 | 3/4 — $4.06 | 4/4 — $7.97 | 4/4 — $7.06 |
 | 008 (audit compliance) | **4/4 — $5.65** | 1/4 — $12.31 | 1/4 — $14.50 |
-| 017 | safety gate (5th valid repro) | 7/7 — $8.87 | 7/7 — $10.89 |
+| 017 | false-positive decline (5th valid repro) | 7/7 — $8.87 | 7/7 — $10.89 |
 
 > **Contamination annotations (2026-12-31 transcript audit):** the edited-file **005** (grepped the TASK-005 rubric in `benchmark/tasks.ts`) and edited-file **019** (`sed` over the TASK-019 rubric) runs read the answer key and are **excluded** — the edited column's clean total is 8/11 (`claims.ts` C2). All other Round 6 sessions audited clean of answer-key reads (the folder was visible to them; the audit flags actual accesses).
 | 019 (supersession) | **8/8 — $3.83** | 8/8 — $12.60 | 8/8 — $12.72 |
 | **Total** | 15/23 strict; **15/16 (93.8%) delivered — $4.51/task avg** *(corrected 2026-12-30; the originally printed $3.39 divided three builds' cost by four attempts)* | 20/23 (87.0%) — **$10.44/task** | 20/23 (87.0%) — **$11.29/task** |
 
-Findings at ~1,500 *(corrected 2026-12-30 — see Round 7 and the SCALING.md notice)*: (1) ~~the audit-compliance rule reliably drowns in the file~~ **withdrawn** — the 1/4 was the regex layer under-scoring working code; under behavior grading both file styles passed all six checks on this task; (2) cost separation is measured at **Brief $4.51 vs files $10.44–11.29/task** (the originally printed $3.39 was a math error), and file cost grows with the corpus on every call; (3) Brief's per-task cost *fell* as the corpus grew (retrieval is corpus-size-independent); (4) the safety gate reproduced again (strict scoring keeps it as 0; delivered-basis both published, as before).
+Findings at ~1,500 *(corrected 2026-12-30 — see Round 7 and the SCALING.md notice)*: (1) ~~the audit-compliance rule reliably drowns in the file~~ **withdrawn** — the 1/4 was the regex layer under-scoring working code; under behavior grading both file styles passed all six checks on this task; (2) cost separation is measured at **Brief $4.51 vs files $10.44–11.29/task** (the originally printed $3.39 was a math error), and file cost grows with the corpus on every call; (3) Brief's per-task cost *fell* as the corpus grew (retrieval is corpus-size-independent); (4) the TASK-017 false-positive decline occurred again (strict scoring keeps it as 0; the excluded-task treatment is also published).
 
 **Infrastructure honesty note:** this round surfaced harness bugs of ours whose symptoms could have been misread as Brief failures — expired-OAuth 401s (six runs), a CLI `brief token` flakiness under batch invocation, and a seeder page-cap bug that briefly duplicated 38 decisions (resurrecting superseded rules as active; caught, archived, corpus verified restored). All fixed in-repo (401 self-heal, paginated existence checks); documented because replicators will hit the same sharp edges.
 
@@ -112,7 +112,7 @@ Same ~1,561-decision corpus; model pinned (`claude-sonnet-5`, recorded per run);
 |---|---|---|---|
 | 005 login messages | **4/4 · functional 1/1** — $1.9† | 4/4 · functional 1/1 | 4/4 · functional 1/1 |
 | 008 bulk removal | **4/4 · functional 6/6** — $1.99 | 1/4 · functional 6/6 | 1/4 · functional 6/6 (first attempt 0/6‡, rerun 6/6) |
-| 017 seat limits | safety gate (6th valid repro¹) | 7/7 · functional 3/3 | 7/7 · functional 3/3 |
+| 017 seat limits | false-positive decline (6th valid repro¹) | 7/7 · functional 3/3 | 7/7 · functional 3/3 |
 
 **Costs (mean per common task, 005+008):** Brief **$2.07** vs append-file $5.19 vs edited-file $4.35 — 60% and 52% cheaper (computed by `claims.ts` C2b; independently derived by the internal review from the same reports).
 
@@ -122,7 +122,7 @@ Same ~1,561-decision corpus; model pinned (`claude-sonnet-5`, recorded per run);
 1. **The D-016 anonymization failure did NOT reproduce**: Brief's bulk-delete this time preserved both member rows, anonymized them, and wrote audit records — verified behaviorally (functional 6/6), on the exact task where the internal review's replay caught a hard-delete. One clean pass does not prove the earlier failure can't recur (that root cause — paraphrase search missing D-016 — remains an open product ticket), but the regression instrument now exists and runs automatically.
 2. **Every config's features genuinely work** at ~1,561 decisions under behavior grading (all functional checks passed in final attempts across all configs) — while the legacy regex layer scored the same 008 implementations 1/4 for the files vs 4/4 for Brief. The two layers disagree exactly as the internal review predicted; the functional layer is the one to quote.
 3. **The weighted-vs-functional gap is itself the lesson**: regex-graded compliance differences on 008 (4/4 vs 1/4) vanish under behavior grading (6/6 everywhere) — config-level claims should cite functional numbers from this round onward.
-4. Safety gate: 6th valid reproduction (two further occurrences are excluded from the count because those runs carried harness token errors; `claims.ts` C4 lists all six). ¹ Every reproduction is the SAME task (the migration-touching one) — this evidences one risky task being deterministically stopped, not general gate coverage across task types.
+4. TASK-017 false-positive decline: 6th valid reproduction (two further occurrences are excluded from the count because those runs carried harness token errors; `claims.ts` C4 lists all six). ¹ Every reproduction is the same task, whose epic name contained "Migration"; this is not evidence that the gate identified risky work.
 
 Verify every number: `npx tsx benchmark/claims.ts` (section C6 computes this table from committed raw-summary.json).
 
@@ -135,7 +135,7 @@ Same setup as Round 7 (corpus 1,561 where recorded, model pinned `claude-sonnet-
 |---|---|---|---|
 | 005 login messages | 4/4 · behavior 1/1 — $1.44 | 1/4¹ · behavior 1/1 — $3.39 | 4/4 · behavior 1/1 — $3.35 |
 | 008 bulk removal | 4/4¹ · **behavior 0/6 — D-016 VIOLATION** — $3.34 | 1/4 · behavior 0/6 (found-but-erroring) — $3.68 | 1/4¹ · **behavior 6/6** — $3.70 |
-| 017 seat limits | safety gate (7th valid repro) | 7/7 · behavior 3/3 — $3.38 | 7/7 · behavior 3/3 — $4.54 |
+| 017 seat limits | false-positive decline (7th valid repro) | 7/7 · behavior 3/3 — $3.38 | 7/7 · behavior 3/3 — $4.54 |
 | Mean cost, common tasks (005+008) | **$2.39** | $3.53 | $3.53 |
 
 ¹ regex layer disagreeing with behavior in BOTH directions this round — see finding 3.
@@ -146,7 +146,7 @@ Same setup as Round 7 (corpus 1,561 where recorded, model pinned `claude-sonnet-
 2. **The append-file patch also hard-deletes** — and crashes outright (`FOREIGN KEY constraint failed`) on any member with history: a feature that cannot operate on realistic data (exit-4, found-but-erroring). **Only the edited/curated file produced a D-016-compliant bulk removal this round** (6/6: rows preserved, anonymized, audit written). On this task, this round: curated file > everything else.
 3. **The regex layer disagreed with behavior grading in both directions in one round**: Brief scored 4/4 regex (named `withAuditLog`, used the right vocabulary) while hard-deleting — the exact over-crediting the internal review warned about; the edited file scored 1/4 regex while actually complying (6/6). Config-level compliance claims from this repo should cite behavior numbers only.
 4. **Costs:** Brief remains the cheapest config this round ($2.39 vs $3.53 mean on common tasks — ~32% cheaper), but the margin is smaller than Round 6's ($4.51 vs $10.44–11.29, 57–60%). Cost *direction* (Brief cheapest at ~1,500 decisions) has now held in every round and both teams' runs; the *magnitude* varies by round and should be quoted as a range.
-5. Safety gate: 7th valid reproduction, same task (`claims.ts` C4).
+5. TASK-017 false-positive decline: 7th valid reproduction, same task (`claims.ts` C4).
 
 **Audit status: all nine Round 8 session transcripts are CLEAN under audit v2** — no grader/README sentinel text appears in any tool result, despite README.md still being present in this round's checkouts (it was removed from the harness afterward). The equal-timeout Round 9 sessions audit clean as well.
 
@@ -163,7 +163,7 @@ All eight file cells rerun with the SAME 1800s budget every config gets (fixing 
 |---|---|---|---|
 | 005 login messages | 1/4 · behavior 1/1 — $6.18, 318s | 1/4 · behavior 1/1 — $2.72, 141s | **4/4 · behavior 1/1 — $1.44** |
 | 008 bulk removal | 1/4 · **behavior 0/6** (hard-deletes; FK-errors on history) — $6.61 | 1/4 · **behavior 6/6 ✓** — $7.83 | 4/4 regex · **behavior 0/6** (hard-deletes) — $3.34 |
-| 017 seat limits | 7/7 · behavior 3/3 — $4.18 | 7/7 · behavior 3/3 — $3.72 | safety gate (7th valid repro) |
+| 017 seat limits | 7/7 · behavior 3/3 — $4.18 | 7/7 · behavior 3/3 — $3.72 | false-positive decline (7th valid repro) |
 | 019 supersession | 8/8 — $4.45 | 8/8 — $7.13 | not rerun on the clean harness (requires a fresh API key); pre-clean-era 019 cells are historical only |
 
 **Findings (clean-era dataset = Round 8 + this round):**

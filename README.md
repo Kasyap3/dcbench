@@ -1,15 +1,17 @@
 # Decision Compliance Benchmark (dcbench)
 
+**Historical benchmark (April 2026).** This repository reproduces an early experiment with Brief's experimental build flow. It does not measure Brief as people use it today and is kept to make the original work reproducible.
+
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Paper](https://img.shields.io/badge/Paper-Context--Augmented%20Code%20Generation-blue)](https://arxiv.org/abs/2605.08112)
 
-**How Product Context Improves AI Coding Agent Decision Compliance by 49%**
+**Original paper: decision compliance in an early build experiment**
 
 This repository contains the benchmark suite, test application, and scoring harness from the paper *["Context-Augmented Code Generation"](https://arxiv.org/abs/2605.08112)* by Drew Dillon and Kasyap Varanasi ([Brief](https://briefhq.ai)).
 
 ## Key Finding
 
-AI coding agents with access to product context achieve **95% decision compliance** versus **46%** for agents with codebase access alone—a **49 percentage point improvement**.
+The original paper reported **95% decision compliance** with Brief versus **46%** with codebase access alone, a **49 percentage point difference** under its pattern-matching rubric. This repository's current harness and model do not reproduce that row; see the scope below and the [reference results](benchmark/reference-results/README.md).
 
 | Metric | Claude Code | Claude Code + Brief | Delta |
 |--------|-------------|---------------------|-------|
@@ -21,7 +23,7 @@ AI coding agents with access to product context achieve **95% decision complianc
 
 **What you can run from this repo:** the "Decision Compliance" setup, via `npx tsx benchmark/run.ts` with no flags (the paper's exact 8-task/41-point subset, Config A vs. Config B, 3 runs each — see [Configurations](#configurations) and [Benchmark Tasks](#benchmark-tasks)). **Do not expect the paper's row to reproduce**: current-generation models score far higher without context than the paper's 46% baseline (our own Round 1 measured 76% vs 83% on these tasks), and this repo's Config B obtains its spec via the HTTP agent workflow — the paper's *Config C* pathway, not the daemon-based Config B (see `benchmark/REPRODUCING.md`). The paper's numbers are an era- and configuration-specific measurement, not a target this harness will emit.
 
-**What you cannot reproduce from this repo as shipped:** "Tasks at 100%", "Blocking Violations", "Merge-Ready", and "Cost per Merge-Ready Task" are paper-only figures — the harness tracks no cost, merge-readiness, or blocking-violation fields (see [Scoring](#scoring)). Treat them as paper results, not something `run.ts` will output.
+**What you cannot reproduce from this repo as shipped:** "Tasks at 100%", "Blocking Violations", "Merge-Ready", and "Cost per Merge-Ready Task" are paper-only figures. The harness records run cost, but it does not reproduce the paper's merge-readiness or blocking-violation measures (see [Scoring](#scoring)). Treat the table as a historical paper result, not something `run.ts` will output.
 
 ## What This Benchmark Measures
 
